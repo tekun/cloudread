@@ -1,0 +1,11 @@
+{
+  "name": "cloudread",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CLOUDREAD - an 85-second booth mini game: shoot what you cannot see",
+  "license": "MIT",
+  "scripts": {
+    "check": "node --check src/sim.js && node --check src/board.js && node --check src/game.js",
+    "test": "npm run check && node test/sim.test.js && node test/smoke.test.js && node test/keyboard.test.js"
+  }
+}

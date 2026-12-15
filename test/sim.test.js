@@ -1,0 +1,99 @@
+// Logic tests: node test/sim.test.js
+'use strict';
+const assert = require('node:assert');
+const S = require('../src/sim.js');
+const B = require('../src/board.js');
+let n = 0;
+function t(name, fn) { fn(); n++; console.log('ok  ' + name); }
+function mem() { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; }
+const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
+const scores = (run, skill, k) => Array.from({ length: k }, (_, i) => S.playBot(run, Object.assign({ seed: i + 1 }, skill)).score);
+
+t('same seed gives the same run, another seed a different one', () => {
+  const a = S.buildRun(42), b = S.buildRun(42), c = S.buildRun(43);
+  assert.deepStrictEqual(a.targets.map(x => [x.spawnT, x.xs.length, x.ys[50]]), b.targets.map(x => [x.spawnT, x.xs.length, x.ys[50]]));
+  assert.notDeepStrictEqual(a.targets.map(x => x.ys[50]), c.targets.map(x => x.ys[50]));
+});
+
+t('every scout in 300 runs is fair: seen first, hidden once, comes out, stays on the field', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const run = S.buildRun(seed);
+    assert.strictEqual(run.levels.length, 9);
+    assert.ok(run.duration > 70 && run.duration < 100, 'duration ' + run.duration);
+    for (const tg of run.targets) {
+      assert.ok(tg.valid, 'seed ' + seed + ' scout ' + tg.id + ' never crosses the cloud');
+      assert.ok(tg.tEnter - tg.spawnT >= 0.45, 'visible lead-in too short: ' + (tg.tEnter - tg.spawnT));
+      const hid = tg.tExit - tg.tEnter;
+      assert.ok(hid >= 0.8 && hid <= 2.6, 'hidden time ' + hid);
+      for (let i = 0; i < tg.ys.length; i++) assert.ok(tg.ys[i] >= S.TOP - 0.01 && tg.ys[i] <= S.BOT + 0.01);
+      const cloud = run.levels[tg.level].cloud;
+      for (let u = 0.05; u < 1; u += 0.1) {           // really under the cloud while "hidden"
+        const p = S.posAt(tg, tg.tEnter + hid * u);
+        assert.ok(p.x > cloud[0] + 20 && p.x < cloud[1] - 20);
+      }
+    }
+  }
+});
+
+t('scoring: deeper and closer pays more; one shot per scout', () => {
+  const run = S.buildRun(7), tg = run.targets[0];
+  const shotAt = (depth, off) => { const g = S.createGame(run); const tt = tg.tEnter + (tg.tExit - tg.tEnter) * depth; S.step(g, tt); const p = S.posAt(tg, g.t); return { g, ev: S.shoot(g, p.x + off, p.y) }; };
+  const shallow = shotAt(0.1, 0).ev, deep = shotAt(0.9, 0).ev, sloppy = shotAt(0.9, 60).ev, wide = shotAt(0.5, 90);
+  assert.strictEqual(shallow.type, 'hit');
+  assert.ok(deep.points > shallow.points * 2);
+  assert.ok(sloppy.points < deep.points && sloppy.points > 0);
+  assert.strictEqual(wide.ev.type, 'miss'); assert.strictEqual(wide.ev.points, 0);
+  assert.strictEqual(S.shoot(wide.g, wide.ev.tx, wide.ev.ty).type, 'dry', 'a second shot at the same scout must not count');
+  const g = S.createGame(run); S.step(g, tg.spawnT + 0.2); const p = S.posAt(tg, g.t);
+  const early = S.shoot(g, p.x, p.y);
+  assert.strictEqual(early.type, 'open'); assert.strictEqual(early.points, S.OPEN_POINTS); assert.strictEqual(early.early, true);
+});
+
+t('streak multiplies, and a miss or an escape resets it', () => {
+  const run = S.buildRun(9), g = S.createGame(run);
+  const hit = i => { const tg = run.targets[i]; S.step(g, tg.tEnter + 0.5 - g.t); const p = S.posAt(tg, g.t); return S.shoot(g, p.x, p.y); };
+  assert.strictEqual(hit(0).streakMult, 1); assert.strictEqual(hit(1).streakMult, 1.1);
+  assert.strictEqual(g.streak, 2);
+  S.step(g, run.targets[2].tGone + 0.01 - g.t);
+  assert.strictEqual(g.streak, 0); assert.strictEqual(g.res[2].type, 'escaped');
+});
+
+t('doing nothing scores 0 and the session still ends cleanly', () => {
+  const g = S.createGame(S.buildRun(5)); let guard = 0;
+  while (!g.done && guard++ < 1e6) S.step(g, S.DT);
+  assert.ok(g.done); const s = S.summary(g);
+  assert.strictEqual(s.score, 0); assert.strictEqual(s.escaped, s.total); assert.strictEqual(s.rank, 'FOGGED IN');
+});
+
+t('skill separates: steady + brave beats sloppy, and blind clicking earns next to nothing', () => {
+  const run = S.buildRun(S.hashSeed('cloudread-2026-12-15'));
+  const pro = med(scores(run, { depth: 0.85, sigma: 18 }, 25)), good = med(scores(run, { depth: 0.6, sigma: 32 }, 25));
+  const avg = med(scores(run, { depth: 0.4, sigma: 50 }, 25)), wild = med(scores(run, { depth: 0.5, sigma: 220 }, 25));
+  console.log('    median scores  pro ' + pro + '  good ' + good + '  average ' + avg + '  wild ' + wild);
+  assert.ok(pro > good * 1.3 && good > avg * 1.5 && avg > wild * 4);
+  assert.strictEqual(S.rankFor(pro), 'ON CLOUD NINE');
+  // spamming the middle of the cloud as fast as possible must not be a strategy
+  const g = S.createGame(run); let k = 0;
+  while (!g.done) { S.step(g, S.DT); if (k++ % 12 === 0) S.shoot(g, 680, 380); }
+  console.log('    centre-spam score ' + g.score);
+  assert.ok(g.score < avg * 0.6, 'spam ' + g.score + ' vs average ' + avg);
+});
+
+t('leaderboard: sorted, per-day, capped, survives broken storage, names are sanitised', () => {
+  const st = mem(), d1 = new Date(2026, 11, 15, 10), d2 = new Date(2026, 11, 16, 10);
+  B.add(st, { name: 'abc', score: 500 }, d1); const top = B.add(st, { name: '<b>zo e!', score: 900 }, d1);
+  B.add(st, { name: '', score: 700 }, d2);
+  assert.deepStrictEqual(B.top(st, 10).map(e => e.score), [900, 700, 500]);
+  assert.deepStrictEqual(B.top(st, 10, { day: B.dayKey(d1) }).map(e => e.name), ['BZOE', 'ABC']);
+  assert.strictEqual(B.top(st, 10, { day: B.dayKey(d2) })[0].name, 'FAN');
+  assert.strictEqual(B.placeOf(st, top.id), 1);
+  assert.ok(B.toCsv(st).split('\n').length === 4);
+  for (let i = 0; i < B.MAX + 50; i++) B.add(st, { name: 'x', score: i }, d2);
+  assert.strictEqual(B.load(st).length, B.MAX);
+  assert.strictEqual(B.top(st, 1)[0].score, 900, 'the best score must survive the cap');
+  st.setItem(B.KEY, '{not json'); assert.deepStrictEqual(B.load(st), []);
+  B.add(st, { name: 'ok', score: 1 }); assert.strictEqual(B.load(st).length, 1);
+  B.clear(st); assert.strictEqual(B.load(st).length, 0);
+});
+
+console.log(n + ' tests passed');

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLOUDREAD - live leaderboard</title>
+<style>
+  html, body { margin: 0; min-height: 100%; background: linear-gradient(#071c44, #1766c4); color: #fff;
+               font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 3vh 4vw; }
+  h1 { font-size: 7vh; margin: 0; font-weight: 900; letter-spacing: 0.02em; }
+  h2 { font-size: 3vh; margin: 0.5vh 0 3vh; color: #ffd45a; font-weight: 800; }
+  ol { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; font-size: 5.2vh; font-weight: 800; padding: 0.9vh 2vw; border-radius: 1.2vh; }
+  li:nth-child(odd) { background: rgba(255,255,255,0.08); }
+  li.new { background: rgba(25,160,255,0.6); animation: pop 1.2s ease-out; }
+  .pos { width: 9vw; color: #8fd0ff; } .name { flex: 1; } .rank { font-size: 2.2vh; color: #8fd0ff; margin-right: 3vw; }
+  .score { color: #ffd45a; font-weight: 900; }
+  .empty { font-size: 3.5vh; color: #8fd0ff; padding: 4vh 0; }
+  footer { margin-top: 3vh; font-size: 2vh; color: #bfe6ff; display: flex; gap: 2vw; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; padding: 0.6em 1em; border-radius: 0.5em; border: 2px solid #bfe6ff; background: transparent; color: #fff; cursor: pointer; }
+  @keyframes pop { from { transform: scale(1.06); } to { transform: scale(1); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>CLOUDREAD</h1>
+  <h2 id="title">TODAY'S TOP 10</h2>
+  <ol id="list"></ol>
+  <footer>
+    <span id="best"></span>
+    <span id="admin" hidden>
+      <button id="csv">Export CSV</button>
+      <button id="clear">Clear all scores</button>
+    </span>
+  </footer>
+</main>
+<script src="src/board.js"></script>
+<script>
+(function () {
+  'use strict';
+  var B = window.CloudBoard, store = window.localStorage;
+  var params = new URLSearchParams(location.search);
+  var seen = null;                       // ids already on screen, so a new score can be highlighted
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; e.textContent = txt; return e; }
+  function render() {
+    var rows = B.top(store, 10, { day: B.dayKey() });
+    var list = document.getElementById('list');
+    list.textContent = '';
+    rows.forEach(function (e, i) {
+      var li = el('li', seen && !seen[e.id] ? 'new' : '', '');
+      li.appendChild(el('span', 'pos', (i + 1) + '.'));
+      li.appendChild(el('span', 'name', e.name));          // textContent only: names are never parsed as HTML
+      li.appendChild(el('span', 'rank', e.rank));
+      li.appendChild(el('span', 'score', String(e.score)));
+      list.appendChild(li);
+    });
+    if (!rows.length) list.appendChild(el('li', 'empty', 'No scores yet today. Step up.'));
+    seen = {}; rows.forEach(function (e) { seen[e.id] = true; });
+    var all = B.top(store, 1)[0];
+    document.getElementById('best').textContent = all ? 'All-time best: ' + all.name + ' ' + all.score + ' (' + all.day + ')' : '';
+  }
+  window.addEventListener('storage', render);              // fires when the game tab on this machine saves a score
+  try { if (window.BroadcastChannel) new BroadcastChannel('cloudread').onmessage = render; } catch (e) {}
+  setInterval(render, 3000);                               // safety net, also rolls the list over at midnight
+  if (params.get('admin') === '1') {
+    document.getElementById('admin').hidden = false;
+    document.getElementById('csv').onclick = function () {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([B.toCsv(store)], { type: 'text/csv' }));
+      a.download = 'cloudread-scores-' + B.dayKey() + '.csv'; a.click();
+    };
+    document.getElementById('clear').onclick = function () {
+      if (confirm('Delete every saved score on this machine?')) { B.clear(store); seen = null; render(); }
+    };
+  }
+  render();
+})();
+</script>
+</body>
+</html>
