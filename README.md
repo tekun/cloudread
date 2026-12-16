@@ -71,11 +71,9 @@ On Cloud Nine (10000).
   A to Z only; digits can be typed on a hardware keyboard. An empty tag is saved as `FAN`. If the
   player walks away from the tag screen the score is saved after 25 s with whatever was typed; the
   board returns to the title after 18 s.
-- **What is saved when a player leaves mid-session**: there is no idle timeout during play. A
-  session with no counted shot (a shot counts when a scout is in the air) ends at its normal time,
-  goes straight back to the title and is not saved. A player who shoots once and leaves is carried
-  to the end of the session (up to about 85 s), then to the tag screen, and saved 25 s later. `Esc`
-  at any point drops the session or the unsaved score.
+- **What is saved when a player leaves mid-session**: after 20 seconds without mouse, touch or
+  keyboard input, play returns to the title and the unfinished score is not saved. `Esc` at any
+  point drops the session or the unsaved score.
 - **Same sky for everyone**: by default the seed is the date, so every fan on the same day plays
   the same 30 flights and scores are comparable. `index.html?seed=random` gives a new sky every
   session; `?seed=1234` fixes one.

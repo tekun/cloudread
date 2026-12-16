@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const path = require('node:path');
 
 const listeners = { canvas: {}, window: {} };
-let raf = null, drawCalls = 0, posted = 0;
+let raf = null, drawCalls = 0, posted = 0, now = 0;
 let recorded = null;
 const ctx = new Proxy({}, {
   get(t, k) {
@@ -27,6 +27,7 @@ const canvas = { width: 0, height: 0, style: {}, getContext: () => ctx,
 const mem = {};
 global.window = {
   innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, location: { search: '?seed=12345&mute=1' },
+  performance: { now: () => now },
   localStorage: { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } },
   BroadcastChannel: function () { this.postMessage = () => { posted++; }; },
   addEventListener: (n, f) => { listeners.window[n] = f; },
@@ -39,7 +40,6 @@ window.CloudBoard = require('../src/board.js');
 require(path.join('..', 'src', 'game.js'));
 const G = window.CloudGame, S = window.CloudSim, B = window.CloudBoard;
 
-let now = 0;
 function frames(seconds, each) { const n = Math.ceil(seconds * 60); for (let i = 0; i < n; i++) { now += 1000 / 60; const f = raf; f(now); if (each && each() === false) return; } }
 const ev = (x, y) => ({ clientX: x, clientY: y, preventDefault() {} });
 const tap = (x, y) => listeners.canvas.pointerdown(ev(x, y));
@@ -78,6 +78,28 @@ checkScreenContrast(['CLOUDREAD', '9 CLOUDS.  85 SECONDS.  CAN YOU SHOOT WHAT YO
 frames(200);
 assert.strictEqual(G.mode, 'attract'); assert.ok(drawCalls > 1000);
 console.log('ok  attract screen loops its demo for 200 s (bot score so far ' + G.game.score + ')');
+
+// Inactivity aborts play without saving, even after a shot, and each input starts a fresh deadline.
+const idleSaved = B.load(window.localStorage).length;
+tap(640, 360); frames(3); tap(640, 360);
+assert.ok(G.game.shots > 0);
+frames(19.9); assert.strictEqual(G.mode, 'play');
+frames(1.1); assert.strictEqual(G.mode, 'attract');
+assert.strictEqual(B.load(window.localStorage).length, idleSaved);
+for (const input of [
+  () => listeners.canvas.pointermove(ev(500, 300)),
+  () => tap(500, 300),
+  () => listeners.canvas.pointerdown({ ...ev(500, 300), pointerType: 'touch' }),
+  () => key('x')
+]) {
+  tap(640, 360); frames(19); input(); frames(19);
+  assert.strictEqual(G.mode, 'play', 'input must reset the idle deadline');
+  frames(1.1); assert.strictEqual(G.mode, 'attract');
+}
+tap(640, 360);
+now += 21000; raf(now);
+assert.strictEqual(G.mode, 'attract', 'idle time must include long gaps between frames');
+console.log('ok  idle play returns to attract; mouse, touch and keyboard reset the deadline');
 
 // Hidden-hit score and detail must stay legible on both the white cloud and dark sky.
 tap(640, 360);
@@ -164,7 +186,12 @@ console.log('ok  board screen returns to attract by itself');
 
 // 4. on-screen keyboard
 tap(640, 360);
-frames(120, () => { if (G.mode !== 'play') return false; if (G.game.t > 5 && G.game.shots === 0) tap(700, 400); });
+let lastMove = now;
+frames(120, () => {
+  if (G.mode !== 'play') return false;
+  if (G.game.t > 5 && G.game.shots === 0) tap(700, 400);
+  if (now - lastMove >= 10000) { listeners.canvas.pointermove(ev(700, 400)); lastMove = now; }
+});
 assert.strictEqual(G.mode, 'name');
 frames(0.1);
 function displayedTag() {
@@ -196,7 +223,7 @@ assert.ok(B.load(window.localStorage).some(e => e.name === 'A'), 'on-screen keys
 console.log('ok  on-screen keyboard types, deletes and saves');
 frames(20);
 
-// 5. an untouched session is not saved and does not ask for a name
+// 5. an untouched session times out without being saved or asking for a name
 const before = B.load(window.localStorage).length;
 tap(640, 360); frames(120, () => G.mode === 'play');
 assert.strictEqual(G.mode, 'attract'); assert.strictEqual(B.load(window.localStorage).length, before);

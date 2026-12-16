@@ -8,7 +8,7 @@ const assert = require('node:assert');
 const path = require('node:path');
 
 const listeners = { canvas: {}, window: {} };
-let raf = null;
+let raf = null, now = 0;
 const ctx = new Proxy({}, {
   get(t, k) {
     if (k in t) return t[k];
@@ -24,6 +24,7 @@ const canvas = { width: 0, height: 0, style: {}, getContext: () => ctx,
 const mem = {};
 global.window = {
   innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1, location: { search: '?seed=12345&mute=1' },
+  performance: { now: () => now },
   localStorage: { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } },
   BroadcastChannel: function () { this.postMessage = () => {}; },
   addEventListener: (n, f) => { listeners.window[n] = f; },
@@ -42,7 +43,6 @@ S.shoot = function (g, x, y) { const ev = realShoot(g, x, y); shots.push({ x: x,
 require(path.join('..', 'src', 'game.js'));
 const G = window.CloudGame;
 
-let now = 0;
 function frames(seconds, each) { const n = Math.round(seconds * 60); for (let i = 0; i < n; i++) { now += 1000 / 60; const f = raf; f(now); if (each && each() === false) return; } }
 const ev = (x, y) => ({ clientX: x, clientY: y, preventDefault() {} });
 const move = (x, y) => listeners.canvas.pointermove(ev(x, y));
@@ -203,12 +203,14 @@ console.log('ok  no stuck keys after the name screen');
 // 10. Escape saves a completed score under the typed tag or the default, but still aborts play
 function reachName() {
   key(' '); assert.strictEqual(G.mode, 'play');
+  let lastInput = now;
   frames(120, () => {
     if (G.mode !== 'play') return false;
     if (G.game.shots === 0) {
       const target = S.activeTargets(G.game).find(t => S.isHidden(t, G.game.t));
       if (target) { const pos = S.posAt(target, G.game.t); move(pos.x, pos.y); key(' '); }
     }
+    if (now - lastInput >= 10000) { key('x'); lastInput = now; }
   });
   assert.strictEqual(G.mode, 'name');
   assert.ok(G.result.score > 0);

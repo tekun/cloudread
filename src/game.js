@@ -4,7 +4,7 @@
   var S = window.CloudSim, B = window.CloudBoard;
   var W = S.W, H = S.H, DT = S.DT;
   var FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
-  var NAME_IDLE = 25, BOARD_IDLE = 18;      // seconds before a results screen moves on by itself
+  var PLAY_IDLE = 20, NAME_IDLE = 25, BOARD_IDLE = 18;  // seconds before an idle screen moves on
 
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d');
@@ -27,7 +27,7 @@
   var fx = [], parts = [];
   var buttons = [];                          // clickable areas of the current screen, rebuilt every frame
   var keys = {};
-  var clock = 0, modeT = 0, acc = 0, lastTs = 0;
+  var clock = 0, modeT = 0, acc = 0, lastTs = 0, lastInputTime = 0;
   var result = null, nameStr = '', saved = null, runCount = 0, banner = null;
   var edge = makeEdges();
 
@@ -88,6 +88,7 @@
     game = S.createGame(S.buildRun(seedForRun()));
     bot = null; fx = []; parts = []; acc = 0;
     banner = { level: 0, t: 0 };
+    lastInputTime = window.performance.now();
     setMode('play');
     sfx.start();
   }
@@ -144,12 +145,14 @@
   }
   canvas.addEventListener('pointerdown', function (e) {
     e.preventDefault();
+    lastInputTime = window.performance.now();
     var p = toLogical(e); cross.x = p.x; cross.y = p.y;
     press(p.x, p.y);
   });
-  canvas.addEventListener('pointermove', function (e) { var p = toLogical(e); cross.x = p.x; cross.y = p.y; });
+  canvas.addEventListener('pointermove', function (e) { lastInputTime = window.performance.now(); var p = toLogical(e); cross.x = p.x; cross.y = p.y; });
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   window.addEventListener('keydown', function (e) {
+    lastInputTime = window.performance.now();
     var k = e.key || '';
     if (k === ' ' || k === 'Enter' || k.indexOf('Arrow') === 0) e.preventDefault();
     if (k === 'Escape') { if (mode === 'name') submitName(); startAttract(); return; }
@@ -216,6 +219,10 @@
   function update(dt) {
     clock += dt; modeT += dt;
     var i;
+    if (mode === 'play' && window.performance.now() - lastInputTime >= PLAY_IDLE * 1000) {
+      keys = {};
+      startAttract();
+    }
     if (mode === 'play') {
       var sp = 620 * dt;
       if (keys.ArrowLeft || keys.a) cross.x -= sp;
