@@ -152,7 +152,7 @@
   window.addEventListener('keydown', function (e) {
     var k = e.key || '';
     if (k === ' ' || k === 'Enter' || k.indexOf('Arrow') === 0) e.preventDefault();
-    if (k === 'Escape') { startAttract(); return; }
+    if (k === 'Escape') { if (mode === 'name') submitName(); startAttract(); return; }
     if (mode === 'name') {
       if (k === 'Enter') typeKey('OK');
       else if (k === 'Backspace') { e.preventDefault(); typeKey('DEL'); }

@@ -199,4 +199,40 @@ p = aim();
 near(p.x, 640, 0.01, 'aim must rest when no key is held (x)'); near(p.y, 360, 0.01, 'aim must rest when no key is held (y)');
 key('Escape');
 console.log('ok  no stuck keys after the name screen');
+
+// 10. Escape saves a completed score under the typed tag or the default, but still aborts play
+function reachName() {
+  key(' '); assert.strictEqual(G.mode, 'play');
+  frames(120, () => {
+    if (G.mode !== 'play') return false;
+    if (G.game.shots === 0) {
+      const target = S.activeTargets(G.game).find(t => S.isHidden(t, G.game.t));
+      if (target) { const pos = S.posAt(target, G.game.t); move(pos.x, pos.y); key(' '); }
+    }
+  });
+  assert.strictEqual(G.mode, 'name');
+  assert.ok(G.result.score > 0);
+  return G.result.score;
+}
+for (const tag of ['BOB', '']) {
+  const score = reachName(), before = B.load(window.localStorage).length;
+  for (const ch of tag) key(ch);
+  key('Escape');
+  assert.strictEqual(G.mode, 'attract', 'Escape returns to the title');
+  const entries = B.load(window.localStorage);
+  assert.strictEqual(entries.length, before + 1, 'Escape must save exactly one score');
+  assert.ok(entries.some(e => e.name === (tag || 'FAN') && e.score === score), 'Escape must save the current tag and score');
+  console.log('ok  Escape saved ' + (tag || 'FAN') + ' with score ' + score);
+}
+const beforeAbort = B.load(window.localStorage).length;
+key(' '); assert.strictEqual(G.mode, 'play');
+frames(10, () => {
+  const target = S.activeTargets(G.game).find(t => S.isHidden(t, G.game.t));
+  if (target) { const pos = S.posAt(target, G.game.t); move(pos.x, pos.y); key(' '); return false; }
+});
+assert.ok(G.game.shots > 0);
+key('Escape');
+assert.strictEqual(G.mode, 'attract');
+assert.strictEqual(B.load(window.localStorage).length, beforeAbort, 'Escape must abort play without saving');
+console.log('ok  Escape aborts active play without saving');
 console.log('keyboard passed');
