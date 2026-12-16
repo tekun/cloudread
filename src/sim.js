@@ -195,7 +195,6 @@
       ev.type = 'miss'; g.misses++; g.streak = 0;
     } else if (!hidden) {
       ev.type = 'open'; ev.early = g.t < bestT.tEnter; ev.points = OPEN_POINTS; g.open++; g.streak = 0;
-      if (ev.early && bestT.level === 0 && bestT.id === g.run.levels[0].first && g.shots === 1) ev.hint = true;
     } else {
       var depth = depthOf(bestT, g.t);
       ev.type = 'hit'; ev.depth = depth; ev.nerve = nerveMult(depth); ev.streakMult = streakMult(g.streak);
@@ -203,6 +202,9 @@
       g.hits++; g.errSum += bestD; g.depthSum += depth;
       g.streak++; if (g.streak > g.best) g.best = g.streak;
     }
+    // First counted shot of the session, fired before the first scout reached the cloud (an early tag
+    // or an early miss, however wide): the game answers with the "wait for the cloud" hint.
+    if (g.shots === 1 && bestT.level === 0 && bestT.id === g.run.levels[0].first && g.t < bestT.tEnter) ev.hint = true;
     var previous = g.bestShotData;
     if (!previous || (ev.type === 'hit' && (previous.type !== 'hit' || ev.nerve > previous.nerve)) ||
         (ev.type !== 'hit' && previous.type !== 'hit' && bestD > previous.error)) {

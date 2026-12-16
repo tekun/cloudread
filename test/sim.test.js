@@ -52,7 +52,7 @@ t('scoring: deeper and closer pays more; one shot per scout', () => {
   assert.strictEqual(early.type, 'open'); assert.strictEqual(early.points, S.OPEN_POINTS); assert.strictEqual(early.early, true);
 });
 
-t('hint only accompanies the first counted shot if the first scout is tagged early', () => {
+t('hint only accompanies the first counted shot if it is fired before the first scout enters the cloud', () => {
   const run = S.buildRun(7), first = run.targets[0], second = run.targets[1], nextCloud = run.targets[2];
   function shootAt(g, tg, time, offset = 0) {
     S.step(g, time - g.t);
@@ -70,7 +70,9 @@ t('hint only accompanies the first counted shot if the first scout is tagged ear
 
   assert.notStrictEqual(shootAt(S.createGame(run), first, first.tEnter + 0.1).hint, true, 'hidden hit');
   assert.notStrictEqual(shootAt(S.createGame(run), first, first.tExit + 0.1).hint, true, 'late tag');
-  assert.notStrictEqual(shootAt(S.createGame(run), first, earlyTime(first), 100).hint, true, 'wide miss is not too early');
+  const wide = shootAt(S.createGame(run), first, earlyTime(first), 400);
+  assert.strictEqual(wide.type, 'miss'); assert.strictEqual(wide.hint, true, 'a wide early miss gets the hint too');
+  assert.notStrictEqual(shootAt(S.createGame(run), first, first.tEnter + 0.1, 400).hint, true, 'a miss while it is hidden is not early');
   assert.notStrictEqual(shootAt(S.createGame(run), second, earlyTime(second)).hint, true, 'first scout escaped');
   assert.notStrictEqual(shootAt(S.createGame(run), nextCloud, earlyTime(nextCloud)).hint, true, 'later cloud');
   const afterHit = S.createGame(run);

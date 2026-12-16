@@ -182,7 +182,9 @@ Notes on this table:
 - `npm test` passes on every one of these commits (re-run on an exported copy of each).
 - Junie did not write the `v0.1` prototype, the task briefs or this README section.
 - Commits after `7340f7e` are review work done by hand with a different AI assistant, not by Junie.
-  Each says so in its message. They remove a stray file, correct this README and add this section.
+  Each says so in its message. They remove a stray file, correct this README, add this section, and
+  widen the task 8 hint: Junie's version fired only for an early tag within the hit radius; it now
+  also fires for an early miss, which is the case the first browser session had run into.
 - What nobody has done yet is listed under "Not done yet".
 
 ## Originality
