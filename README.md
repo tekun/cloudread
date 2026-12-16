@@ -205,8 +205,7 @@ characters, maps, names or art from any existing game.
   `leaderboard.html` background in a tall window. These changes are covered by automated tests. Scripted
   headless-browser captures of the title, play and result screens at 1280 x 720 were looked at once
   during review; no person has checked them on a booth screen yet.
-- Found in that session and still open: the cloud shows faint straight edges; the AVG ERROR label
-  does not say that it covers hidden hits only.
+- Found in that session and still open: the AVG ERROR label does not say that it covers hidden hits only.
 - The title screen says "85 SECONDS"; the real length depends on the seed (83.8 to 86.4 s over
   seeds 1 to 300).
 - Hosted demo link and demo video.

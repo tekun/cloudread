@@ -353,12 +353,14 @@
       b = edge.right[i];
       ctx.beginPath(); ctx.arc(c1 + b.dx + Math.sin(clock * 0.7 + b.ph) * 4, b.y, b.rad, 0, 6.283); ctx.fill();
     }
-    ctx.save(); ctx.beginPath(); ctx.rect(c0, 0, c1 - c0, H); ctx.clip();
+    ctx.save();
     ctx.fillStyle = 'rgba(150,185,230,0.16)';
     for (i = 0; i < edge.inner.length; i++) {
       b = edge.inner[i];
       var u = (b.u + clock * b.sp) % 1;
-      ctx.beginPath(); ctx.arc(c0 + u * (c1 - c0), b.v * H, b.rad, 0, 6.283); ctx.fill();
+      var fade = Math.min(1, u / 0.12, (1 - u) / 0.12);
+      ctx.globalAlpha = fade * fade * (3 - 2 * fade);
+      ctx.beginPath(); ctx.arc(c0 + b.rad + u * (c1 - c0 - 2 * b.rad), b.v * H, b.rad, 0, 6.283); ctx.fill();
     }
     ctx.restore();
   }

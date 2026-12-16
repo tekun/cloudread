@@ -8,15 +8,28 @@ const path = require('node:path');
 const listeners = { canvas: {}, window: {} };
 let raf = null, drawCalls = 0, posted = 0, now = 0;
 let recorded = null;
-const ctx = new Proxy({}, {
+let currentPath = [];
+const states = [];
+const ctx = new Proxy({ globalAlpha: 1 }, {
   get(t, k) {
     if (k in t) return t[k];
     if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
     if (k === 'measureText') return s => ({ width: String(s).length * 10 });
-    if (k === 'fillRect' || k === 'fillText' || k === 'strokeText' || k === 'translate' || k === 'arc') return (...args) => {
+    if (k === 'save') return () => { states.push({ ...t }); if (recorded) recorded.push({ kind: k }); };
+    if (k === 'restore') return () => { Object.assign(t, states.pop()); if (recorded) recorded.push({ kind: k }); };
+    if (k === 'beginPath') return () => { currentPath = []; if (recorded) recorded.push({ kind: k }); };
+    if (['rect', 'arc', 'moveTo', 'lineTo', 'arcTo', 'ellipse', 'closePath'].includes(k)) return (...args) => {
+      drawCalls++;
+      if (recorded) { const call = { kind: k, args }; currentPath.push(call); recorded.push(call); }
+    };
+    if (k === 'clip' || k === 'fill') return () => {
+      drawCalls++;
+      if (recorded) recorded.push({ kind: k, path: currentPath.slice(), color: t.fillStyle, alpha: t.globalAlpha });
+    };
+    if (k === 'fillRect' || k === 'fillText' || k === 'strokeText' || k === 'translate') return (...args) => {
       drawCalls++;
       if (recorded) recorded.push({ kind: k, args, color: k === 'strokeText' ? t.strokeStyle : t.fillStyle,
-        lineWidth: t.lineWidth, textAlign: t.textAlign, font: t.font });
+        alpha: t.globalAlpha, lineWidth: t.lineWidth, textAlign: t.textAlign, font: t.font });
     };
     return () => { drawCalls++; };
   },
@@ -45,6 +58,7 @@ function frames(seconds, each) { const n = Math.ceil(seconds * 60); for (let i =
 const ev = (x, y) => ({ clientX: x, clientY: y, preventDefault() {} });
 const tap = (x, y) => listeners.canvas.pointerdown(ev(x, y));
 const key = k => listeners.window.keydown({ key: k, repeat: false, preventDefault() {} });
+const previousDraw = (calls, index) => calls.slice(0, index).reverse().find(c => c.kind !== 'save' && c.kind !== 'restore');
 
 function contrast(rgb1, rgb2) {
   function luminance(rgb) {
@@ -76,6 +90,74 @@ function checkScreenContrast(labels) {
 assert.strictEqual(G.mode, 'attract');
 checkScreenContrast(['CLOUDREAD', '9 CLOUDS.  85 SECONDS.  CAN YOU SHOOT WHAT YOU CANNOT SEE?',
   '1   Scouts fly into the cloud and vanish.', 'MOUSE: aim + click      TOUCH: tap      KEYS: arrows + space']);
+
+// Cloud shading stays inside the opaque bank and wraps invisibly as levels widen.
+tap(640, 360);
+recorded = []; frames(1 / 60); let cloudCalls = recorded; recorded = null;
+assert.strictEqual(G.mode, 'play');
+const body = cloudCalls.find(c => c.kind === 'fillRect' && c.args[0] === 410 && c.args[1] === 0 && c.args[3] === 720);
+assert.ok(body, 'level 1 cloud body must be drawn');
+assert.deepStrictEqual(body.args, [410, 0, 540, 720]);
+const bumps = cloudCalls.filter(c => c.kind === 'fill' && c.color === body.color && c.path.length === 1 && c.path[0].kind === 'arc');
+assert.strictEqual(bumps.length, 60, 'cloud must keep 30 bumps on each edge');
+const edgeRng = S.rng(99), expectedBumps = [];
+for (let y = -20; y <= 740; y += 26) {
+  for (const x of [410, 950]) {
+    const dx = (edgeRng() - 0.5) * 18, radius = 30 + edgeRng() * 20, phase = edgeRng() * 6.28;
+    expectedBumps.push([x + dx + Math.sin((1 / 60) * 0.7 + phase) * 4, y, radius, 0, 6.283]);
+  }
+}
+bumps.forEach((b, i) => {
+  assert.ok(b.path[0].args[2] >= 30 && b.path[0].args[2] <= 50);
+  assert.deepStrictEqual(b.path[0].args, expectedBumps[i], 'edge bump geometry must not change');
+});
+
+let previousPuffs = null, wraps = 0, visible = 0, maxLevel = 0;
+for (let frame = 0; frame < 60 * 60; frame++) {
+  if (frame % 600 === 0) listeners.canvas.pointermove(ev(640, 360));
+  recorded = []; frames(1 / 60); cloudCalls = recorded; recorded = null;
+  assert.strictEqual(G.mode, 'play');
+  maxLevel = Math.max(maxLevel, G.game.level);
+  const cloudBody = cloudCalls.find(c => c.kind === 'fillRect' && c.args[0] > 0 && c.args[1] === 0 &&
+    c.args[2] < 1280 && c.args[3] === 720 && typeof c.color === 'object');
+  assert.ok(cloudBody, 'cloud body is required in every frame');
+  const [c0, , width] = cloudBody.args, c1 = c0 + width;
+  let clips = [], clipStack = [];
+  const puffs = [];
+  for (const call of cloudCalls) {
+    if (call.kind === 'save') clipStack.push(clips.slice());
+    else if (call.kind === 'restore') clips = clipStack.pop();
+    else if (call.kind === 'clip') clips.push(call.path);
+    else if (call.kind === 'fill' && call.color === 'rgba(150,185,230,0.16)') {
+      assert.strictEqual(call.path.length, 1);
+      assert.strictEqual(call.path[0].kind, 'arc');
+      const [x, y, r] = call.path[0].args, alpha = call.alpha * 0.16;
+      const crosses = x - r < c0 || x + r > c1;
+      const bodyClip = clips.some(p => p.length === 1 && p[0].kind === 'rect' &&
+        p[0].args[0] === c0 && p[0].args[1] === 0 && p[0].args[2] === width && p[0].args[3] === 720);
+      assert.ok(!(bodyClip && crosses && alpha > 0), 'a tinted puff crosses a straight body-only clip');
+      assert.ok(!crosses || alpha === 0, 'visible puffs must stay wholly inside the cloud body');
+      puffs.push({ x, y, r, alpha });
+    }
+  }
+  assert.strictEqual(puffs.length, 16, 'all inner puffs must be tracked');
+  puffs.forEach((p, i) => {
+    if (p.alpha > 0.02) visible++;
+    if (!previousPuffs) return;
+    const prev = previousPuffs[i], distance = Math.hypot(p.x - prev.x, p.y - prev.y);
+    assert.strictEqual(p.r, prev.r, 'puff identity should be stable');
+    assert.ok(Math.abs(p.alpha - prev.alpha) < 0.02, 'puff opacity must not pop');
+    if (distance > 40) {
+      wraps++;
+      assert.ok(p.alpha <= 0.02 && prev.alpha <= 0.02, 'puffs must wrap while invisible');
+    }
+  });
+  previousPuffs = puffs;
+}
+assert.ok(visible > 0 && wraps > 0 && maxLevel >= 2, 'exercise visible puffs, wraps and widening clouds');
+key('Escape');
+console.log('ok  cloud geometry is unchanged; inner puffs stay inside and wrap without popping for 60 s');
+
 frames(200);
 assert.strictEqual(G.mode, 'attract'); assert.ok(drawCalls > 1000);
 console.log('ok  attract screen loops its demo for 200 s (bot score so far ' + G.game.score + ')');
@@ -115,7 +197,7 @@ for (const input of ['mouse', 'touch', 'keyboard']) {
   recorded = []; frames(1 / 60); const calls = recorded; recorded = null;
   const i = calls.findIndex(c => c.kind === 'fillText' && c.args[0] === 'WAIT UNTIL IT IS INSIDE THE CLOUD');
   assert.ok(i >= 0, input + ' should show the hint');
-  assert.ok(calls[i - 1] && calls[i - 1].kind === 'strokeText', 'hint should have a contrasting outline');
+  assert.ok(previousDraw(calls, i) && previousDraw(calls, i).kind === 'strokeText', 'hint should have a contrasting outline');
   frames(3);
   recorded = []; frames(1 / 60); const after = recorded; recorded = null;
   assert.ok(!after.some(c => c.kind === 'fillText' && c.args[0] === 'WAIT UNTIL IT IS INSIDE THE CLOUD'), 'hint should expire');
@@ -142,7 +224,7 @@ function checkHitFeedback() {
   return labels.map(label => {
     const index = calls.findIndex(c => c.kind === 'fillText' && String(c.args[0]).startsWith(label));
     assert.ok(index >= 0, 'missing hit feedback: ' + label);
-    const fill = calls[index], outline = calls[index - 1];
+    const fill = calls[index], outline = previousDraw(calls, index);
     assert.ok(outline && outline.kind === 'strokeText', 'missing outline behind ' + label);
     assert.deepStrictEqual(outline.args, fill.args, 'outline must follow the hit text');
     assert.ok(outline.lineWidth >= 4, 'outline must be wide enough to remain visible');
@@ -172,7 +254,7 @@ function checkOpenEscapedFeedback(labels) {
   return labels.map(label => {
     const index = calls.findIndex(c => c.kind === 'fillText' && c.args[0] === label);
     assert.ok(index >= 0, 'missing feedback: ' + label);
-    const fill = calls[index], outline = calls[index - 1];
+    const fill = calls[index], outline = previousDraw(calls, index);
     assert.ok(outline && outline.kind === 'strokeText', 'missing outline behind ' + label);
     assert.deepStrictEqual(outline.args, fill.args, 'outline must follow ' + label);
     assert.ok(outline.lineWidth >= 4, 'outline must be at least 4 px wide');
