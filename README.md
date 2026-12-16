@@ -10,7 +10,8 @@ up to x2 on top. Tag it in the open and you get a token 15 points: no read, no n
 The skill is a real one for competitive players: predicting a moving opponent through cover you
 cannot see through, and holding your shot until it is worth the most.
 
-Status: playable prototype (v0.1). See "Not done yet" at the bottom.
+Status: playable prototype. Tag `v0.1` is the first version; nine follow-up tasks were then done with
+JetBrains Junie CLI (see "Built with JetBrains Junie CLI"). See "Not done yet" at the bottom.
 
 ## Play
 
@@ -138,6 +139,52 @@ second scouts of a pair that the aim could not reach in time at key speed.
 These tests cannot see pixels and do not run in a browser. Layout and feel have to be checked by a
 person in a browser.
 
+## Built with JetBrains Junie CLI
+
+The JetBrains tool used on this project is **Junie**, the JetBrains AI coding agent, run as
+**Junie CLI** 26.12.2 (build 4327.4) in a terminal.
+
+The history has two stages, and the repository keeps them apart:
+
+| Stage | Commits | Built with |
+|---|---|---|
+| 1. Prototype | up to tag `v0.1` (`fc90595`) | a different AI coding agent, before Junie was used |
+| 2. Junie stage | the nine task commits after `v0.1` | Junie CLI, one task brief per run |
+
+How stage 2 worked:
+
+1. **Brief.** `.junie/AGENTS.md` holds the project rules for the agent. `.junie/tasks/01.md` to
+   `09.md` hold one brief per task: goal, files in scope, constraints, acceptance criteria, the test
+   that must exist. The briefs were written before Junie ran (commit `15fa4a9`) and have not been
+   edited since.
+2. **Junie.** Junie CLI was started once per brief, non-interactively, with the brief as its task.
+3. **`npm test`.** A wrapper script ran the whole test suite after each run and kept the change only
+   if it passed.
+4. **Commit.** One commit per task.
+
+| Task | Brief | What Junie changed | Checked by | Commit |
+|---|---|---|---|---|
+| 1. Title and result screen legibility | `01.md` | One shared, darker screen dimmer behind the title and result text | New smoke-test check: text contrast of at least 7:1 against the brightest cloud | `4b761e5` |
+| 2. High-contrast hit feedback | `02.md` | Dark outline on the hit pop-up (score and nerve line) | New smoke-test check: outline present, contrast, fade and expiry | `16ec435` |
+| 3. Leaderboard layout and fallback | `03.md` | `leaderboard.html`: background fills a tall window; "Local storage unavailable" message when storage is blocked, with recovery | New rule test that runs the page script against blocked storage | `d506910` |
+| 4. Touch target optimisation | `04.md` | On-screen letter keys from 58 x 60 to 62 x 68 (21% more area) on the same grid | Smoke test taps two corners of all 26 keys and the gaps between them at a 600 px wide window | `0676ec5` |
+| 5. Safe score exit | `05.md` | `Esc` on the tag screen saves the score before returning to the title | New keyboard tests: saved with a typed tag, saved as `FAN`, still not saved during play | `d3b71c1` |
+| 6. Idle timeout | `06.md` | Play returns to the title after 20 s without mouse, touch or key input | New smoke test on a fake clock; each input kind resets the deadline | `f9c560d` |
+| 7. Colour-blind-safe palette | `07.md` | Orange and dark blue for scout, trail, crosshair and miss markers, in place of red and pale yellow | No automated test (the brief asked for none); existing suite passes | `0015964` |
+| 8. First-cloud hint | `08.md` | The rules flag an early tag of the first scout on the first counted shot; the game then shows "WAIT UNTIL IT IS INSIDE THE CLOUD" once | New rule test for the flag; new smoke test for mouse, touch and keyboard | `fc0b227` |
+| 9. Replay on the results screen | `09.md` | The summary records the highest-nerve hit (or the largest error); the results screen loops that flight without the cloud | New rule test for the recorded shot; smoke test for the replay drawing | `7340f7e` |
+
+Notes on this table:
+
+- Task 6 has the commit title "Return idle play sessions to title" because Junie made that commit
+  itself. The other eight were committed by the wrapper script after `npm test` passed, with the
+  title of the brief.
+- `npm test` passes on every one of these commits (re-run on an exported copy of each).
+- Junie did not write the `v0.1` prototype, the task briefs or this README section.
+- Commits after `7340f7e` are review work done by hand with a different AI assistant, not by Junie.
+  Each says so in its message. They remove a stray file, correct this README and add this section.
+- What nobody has done yet is listed under "Not done yet".
+
 ## Originality
 
 Names, rules, drawings and sounds are original and made in code. No third-party assets, no
@@ -151,7 +198,7 @@ characters, maps, names or art from any existing game.
   was used to start (Space), abort (Esc) and type the tag, not to aim.
 - No person has played it yet. Not tested at all: touch on a device, arrow/WASD aiming in a real
   browser, the leaderboard on a physical second monitor, difficulty for real players.
-- Found in that session and since changed: text over the dimmed cloud,
+- Found in that session and since changed (see the task table below): text over the dimmed cloud,
   the hit pop-up on the white cloud, no hint to wait for the cloud, small on-screen tag keys, the
   `leaderboard.html` background in a tall window. These changes are covered by automated tests. Scripted
   headless-browser captures of the title, play and result screens at 1280 x 720 were looked at once
