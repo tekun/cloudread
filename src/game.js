@@ -514,17 +514,17 @@
     drawSky(); drawCloud();
     dimScreen();
     var shown = Math.round(result.score * Math.min(1, (mode === 'name' ? modeT : 9) / 1.2));
-    text('SCORE', 140, 70, 20, '#8fd0ff', 'center');
+    text('SCORE', 140, 70, 20, '#8fd0ff', 'center', '800', 260);
     text(String(shown), 140, 130, 84, '#ffffff', 'center', '900', 260);
     text(result.rank, 140, 200, 30, '#ffd45a', 'center', '900', 260);
     var stats = [['READS', result.hits + ' / ' + result.total], ['AVG ERROR', result.hits ? Math.round(result.avgErr) + ' px' : '-'],
                  ['NERVE', Math.round(result.nerve * 100) + '%'], ['BEST STREAK', String(result.bestStreak)]];
     for (var i = 0; i < stats.length; i++) {
-      var x = 330 + i * 145;
-      text(stats[i][0], x, 96, 15, '#8fd0ff', 'center', '700');
-      text(stats[i][1], x, 136, 34, '#ffffff', 'center', '900');
+      var x = 346 + i * 140;
+      text(stats[i][0], x, 96, 15, '#8fd0ff', 'center', '700', 120);
+      text(stats[i][1], x, 136, 34, '#ffffff', 'center', '900', 120);
     }
-    text('READS = hidden hits     NERVE = how deep in the cloud you dared to shoot', 550, 196, 14, '#8fd0ff', 'center', '600', 580);
+    text('READS = hidden hits     NERVE = how deep in the cloud you dared to shoot', 558, 196, 14, '#8fd0ff', 'center', '600', 544);
     drawReplay();
   }
   function drawName() {

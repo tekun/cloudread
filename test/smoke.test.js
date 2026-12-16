@@ -15,7 +15,8 @@ const ctx = new Proxy({}, {
     if (k === 'measureText') return s => ({ width: String(s).length * 10 });
     if (k === 'fillRect' || k === 'fillText' || k === 'strokeText' || k === 'translate' || k === 'arc') return (...args) => {
       drawCalls++;
-      if (recorded) recorded.push({ kind: k, args, color: k === 'strokeText' ? t.strokeStyle : t.fillStyle, lineWidth: t.lineWidth });
+      if (recorded) recorded.push({ kind: k, args, color: k === 'strokeText' ? t.strokeStyle : t.fillStyle,
+        lineWidth: t.lineWidth, textAlign: t.textAlign, font: t.font });
     };
     return () => { drawCalls++; };
   },
@@ -336,4 +337,75 @@ const c = G.counts;
 assert.ok(c.fx <= 24 && c.parts <= 300, JSON.stringify(c));
 assert.strictEqual(B.load(window.localStorage).length, before + 40);
 console.log('ok  40 sessions in a row (' + Math.round(now / 60000) + ' simulated minutes): effects ' + c.fx + ', particles ' + c.parts + ', runs ' + c.runs);
+
+// Results header reserves separate boxes even for the longest score and stats.
+function resultHeader() {
+  recorded = []; frames(1 / 60); const calls = recorded; recorded = null;
+  return calls.filter(c => c.kind === 'fillText').slice(0, 12);
+}
+function checkResultHeader(calls, score) {
+  assert.deepStrictEqual(calls.map(c => c.args[0]), ['SCORE', String(score), 'ON CLOUD NINE',
+    'READS', '30 / 30', 'AVG ERROR', '70 px', 'NERVE', '100%', 'BEST STREAK', '30',
+    'READS = hidden hits     NERVE = how deep in the cloud you dared to shoot']);
+  const boxes = calls.map(c => {
+    const [label, x, y, width] = c.args;
+    assert.ok(Number.isFinite(width) && width > 0, label + ' needs a maxWidth for its reserved box');
+    assert.ok(['left', 'center', 'right'].includes(c.textAlign), label + ' needs a known alignment');
+    const left = x - (c.textAlign === 'center' ? width / 2 : c.textAlign === 'right' ? width : 0);
+    const right = left + width;
+    assert.ok(left >= 0 && right <= 870, label + ' box must stay on screen and outside the replay panel');
+    return { label, y, left, right };
+  });
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    if (Math.abs(a.y - b.y) <= 20) {
+      assert.ok(a.right + 16 <= b.left || b.right + 16 <= a.left,
+        a.label + ' and ' + b.label + ' need at least 16 px between their boxes');
+    }
+  }
+  assert.match(calls[1].font, /\b84px\b/);
+  assert.ok(calls[1].args[3] >= 250, 'the score needs at least 250 px at 84 px');
+}
+function headerLayout(calls) { return calls.map(c => ({ args: c.args, textAlign: c.textAlign, font: c.font })); }
+for (const score of [18000, 999999]) {
+  tap(640, 360); assert.strictEqual(G.mode, 'play');
+  if (score === 999999) {
+    G.game.score = score;
+    recorded = []; frames(1 / 60); const calls = recorded; recorded = null;
+    const hud = calls.find(c => c.kind === 'fillText' && c.args[0] === String(score));
+    assert.ok(hud && hud.textAlign === 'right' && hud.args[1] <= 1256 && hud.args[2] < 70,
+      'the six-digit play HUD score must stay right-aligned in the HUD');
+  }
+  frames(10, () => S.activeTargets(G.game).length === 0);
+  tap(640, 360); assert.ok(G.game.shots > 0);
+  const realSummary = S.summary;
+  S.summary = g => ({ ...realSummary(g), score, rank: 'ON CLOUD NINE', hits: 30, total: 30,
+    avgErr: 70, nerve: 1, bestStreak: 30 });
+  try {
+    let lastInput = now;
+    frames(120, () => {
+      if (G.mode !== 'play') return false;
+      if (now - lastInput >= 10000) { listeners.canvas.pointermove(ev(640, 360)); lastInput = now; }
+    });
+  } finally { S.summary = realSummary; }
+  assert.strictEqual(G.mode, 'name');
+  const counting = resultHeader();
+  assert.ok(Number(counting[1].args[0]) < score, 'the score must count up on the name screen');
+  frames(1.3);
+  const initial = resultHeader(); checkResultHeader(initial, score);
+  try {
+    for (const [width, height] of [[360, 640], [600, 400]]) {
+      window.innerWidth = width; window.innerHeight = height; listeners.window.resize();
+      const resized = resultHeader(); checkResultHeader(resized, score);
+      assert.deepStrictEqual(headerLayout(resized), headerLayout(initial), 'resizing must preserve logical header coordinates');
+    }
+  } finally {
+    window.innerWidth = 1280; window.innerHeight = 720; listeners.window.resize();
+  }
+  key('Enter'); assert.strictEqual(G.mode, 'board');
+  const board = resultHeader(); checkResultHeader(board, score);
+  assert.deepStrictEqual(headerLayout(board), headerLayout(initial), 'the board must use the same header layout');
+  key('Escape'); assert.strictEqual(G.mode, 'attract');
+}
+console.log('ok  results header boxes stay separated at every viewport and the play HUD stays right-aligned');
 console.log('smoke passed');
