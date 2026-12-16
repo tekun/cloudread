@@ -58,9 +58,10 @@ centre actually turns.
 - Miss (more than 70 px away) or escape: 0, and the streak resets
 - One shot per scout. Clicking blindly wastes the scout.
 
-On the results screen, READS is the number of hidden hits. AVG ERROR and NERVE are averages over
+On the results screen, READS is the number of hidden hits. AVG HIT ERROR and NERVE are averages over
 those hidden hits only; misses, hits in the open and escapes are left out. With one hidden hit, AVG
-ERROR is the distance of that one shot. The screen itself does not say this about AVG ERROR.
+HIT ERROR is the distance of that one shot. Its px unit refers to the 1280 x 720 logical field, not
+screen pixels; the screen also shows the 70 px hit radius for comparison.
 
 The results screen also loops a small replay of one shot with the cloud removed: the flight path, the
 crosshair and the point of impact. It shows the hidden hit with the highest nerve; if the session had
@@ -205,7 +206,6 @@ characters, maps, names or art from any existing game.
   `leaderboard.html` background in a tall window. These changes are covered by automated tests. Scripted
   headless-browser captures of the title, play and result screens at 1280 x 720 were looked at once
   during review; no person has checked them on a booth screen yet.
-- Found in that session and still open: the AVG ERROR label does not say that it covers hidden hits only.
 - The title screen says "85 SECONDS"; the real length depends on the seed (83.8 to 86.4 s over
   seeds 1 to 300).
 - Hosted demo link and demo video.

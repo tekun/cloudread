@@ -53,6 +53,8 @@ window.CloudSim = require('../src/sim.js');
 window.CloudBoard = require('../src/board.js');
 require(path.join('..', 'src', 'game.js'));
 const G = window.CloudGame, S = window.CloudSim, B = window.CloudBoard;
+const resultLegend = 'READS = hidden hits     NERVE = how deep in the cloud you dared to shoot';
+const errorLegend = 'AVG HIT ERROR = mean shot distance to scout on hidden hits (hit radius ' + S.HIT_R + ' px)';
 
 function frames(seconds, each) { const n = Math.ceil(seconds * 60); for (let i = 0; i < n; i++) { now += 1000 / 60; const f = raf; f(now); if (each && each() === false) return; } }
 const ev = (x, y) => ({ clientX: x, clientY: y, preventDefault() {} });
@@ -321,8 +323,20 @@ function playSession(skill, name, useKeys) {
   assert.strictEqual(G.mode, 'name', 'session must end on the name screen');
   const res = G.result;
   if (name === 'zoe') {
-    checkScreenContrast(['SCORE', 'READS', 'AVG ERROR', 'NERVE', 'BEST STREAK',
-      'READS = hidden hits     NERVE = how deep in the cloud you dared to shoot']);
+    assert.ok(res.hits > 0);
+    recorded = []; frames(1 / 60); const header = recorded; recorded = null;
+    const errorLabel = header.find(c => c.kind === 'fillText' && c.args[1] === 486 && c.args[2] === 96);
+    const explanation = errorLabel && header.find(c => c.kind === 'fillText' &&
+      c.args[0].startsWith(errorLabel.args[0] + ' = '));
+    assert.deepStrictEqual({
+      hiddenHits: !!errorLabel && /\bHIT\b/i.test(errorLabel.args[0]) &&
+        !!explanation && /\bhidden hits\b/i.test(explanation.args[0]),
+      hitRadius: header.some(c => c.kind === 'fillText' &&
+        new RegExp('hit radius ' + S.HIT_R + ' px\\b', 'i').test(c.args[0]))
+    }, { hiddenHits: true, hitRadius: true }, 'error text must explain hidden hits and the hit radius');
+    assert.ok(header.some(c => c.kind === 'fillText' && c.args[1] === errorLabel.args[1] &&
+      c.args[2] === 136 && c.args[0] === Math.round(res.avgErr) + ' px'), 'draw the rounded hit error');
+    checkScreenContrast(['SCORE', 'READS', 'AVG HIT ERROR', 'NERVE', 'BEST STREAK', resultLegend, errorLegend]);
     assert.ok(res.bestShotData);
     recorded = []; frames(6); const calls = recorded; recorded = null;
     assert.ok(calls.some(c => c.kind === 'fillText' && c.args[0] === 'REPLAY - HIGHEST NERVE'));
@@ -346,8 +360,7 @@ function playSession(skill, name, useKeys) {
   return res;
 }
 const r1 = playSession({ depth: 0.6, sigma: 30, seed: 3 }, 'zoe');
-checkScreenContrast(['SCORE', 'READS', 'AVG ERROR', 'NERVE', 'BEST STREAK',
-  'READS = hidden hits     NERVE = how deep in the cloud you dared to shoot']);
+checkScreenContrast(['SCORE', 'READS', 'AVG HIT ERROR', 'NERVE', 'BEST STREAK', resultLegend, errorLegend]);
 assert.ok(r1.score > 3000 && r1.hits > 15, 'a decent player should score: ' + JSON.stringify(r1));
 let top = B.top(window.localStorage, 5);
 assert.strictEqual(top[0].name, 'ZOE'); assert.strictEqual(top[0].score, r1.score); assert.strictEqual(posted, 1);
@@ -373,10 +386,17 @@ tap(640, 360);
 let lastMove = now;
 frames(120, () => {
   if (G.mode !== 'play') return false;
-  if (G.game.t > 5 && G.game.shots === 0) tap(700, 400);
+  if (G.game.t > 5 && G.game.shots === 0) tap(0, 0);
   if (now - lastMove >= 10000) { listeners.canvas.pointermove(ev(700, 400)); lastMove = now; }
 });
 assert.strictEqual(G.mode, 'name');
+assert.ok(G.game.shots > 0, 'the zero-hit session must have a counted shot');
+assert.strictEqual(G.result.hits, 0);
+recorded = []; frames(1 / 60); const zeroHitHeader = recorded; recorded = null;
+const zeroHitLabel = zeroHitHeader.find(c => c.kind === 'fillText' && c.args[0] === 'AVG HIT ERROR');
+assert.ok(zeroHitLabel);
+assert.ok(zeroHitHeader.some(c => c.kind === 'fillText' && c.args[1] === zeroHitLabel.args[1] &&
+  c.args[2] === 136 && c.args[0] === '-'), 'zero hits must show a dash without a unit');
 frames(0.1);
 function displayedTag() {
   recorded = []; frames(1 / 60); const calls = recorded; recorded = null;
@@ -423,12 +443,12 @@ console.log('ok  40 sessions in a row (' + Math.round(now / 60000) + ' simulated
 // Results header reserves separate boxes even for the longest score and stats.
 function resultHeader() {
   recorded = []; frames(1 / 60); const calls = recorded; recorded = null;
-  return calls.filter(c => c.kind === 'fillText').slice(0, 12);
+  return calls.filter(c => c.kind === 'fillText').slice(0, 13);
 }
 function checkResultHeader(calls, score) {
   assert.deepStrictEqual(calls.map(c => c.args[0]), ['SCORE', String(score), 'ON CLOUD NINE',
-    'READS', '30 / 30', 'AVG ERROR', '70 px', 'NERVE', '100%', 'BEST STREAK', '30',
-    'READS = hidden hits     NERVE = how deep in the cloud you dared to shoot']);
+    'READS', '30 / 30', 'AVG HIT ERROR', '70 px', 'NERVE', '100%', 'BEST STREAK', '30',
+    resultLegend, errorLegend]);
   const boxes = calls.map(c => {
     const [label, x, y, width] = c.args;
     assert.ok(Number.isFinite(width) && width > 0, label + ' needs a maxWidth for its reserved box');
