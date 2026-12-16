@@ -190,6 +190,7 @@
       if (loud) sfx.open();
     }
     fx.push(f);
+    if (ev.hint && loud) fx.push({ type: 'hint', t: 0, life: 2.5 });
     if (fx.length > 24) fx.shift();
   }
   function burst(x, y, n, color) {
@@ -389,6 +390,8 @@
       } else if (f.type === 'open') {
         text(f.text, f.tx, f.ty - 40 - u * 20, 26, 'rgba(255,255,255,' + a + ')', 'center');
         text(f.sub, Math.min(W - 190, Math.max(190, f.tx)), f.ty - 14 - u * 20, 15, 'rgba(255,255,255,' + a + ')', 'center');
+      } else if (f.type === 'hint') {
+        text('WAIT UNTIL IT IS INSIDE THE CLOUD', W / 2, 112, 28, 'rgba(255,255,255,' + a + ')', 'center', '900', null, 'rgba(6,22,52,' + a + ')');
       } else {
         text(f.text, f.x, f.y - 30 - u * 20, 20, 'rgba(255,255,255,' + a * 0.9 + ')', 'center');
       }

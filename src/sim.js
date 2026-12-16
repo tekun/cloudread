@@ -195,6 +195,7 @@
       ev.type = 'miss'; g.misses++; g.streak = 0;
     } else if (!hidden) {
       ev.type = 'open'; ev.early = g.t < bestT.tEnter; ev.points = OPEN_POINTS; g.open++; g.streak = 0;
+      if (ev.early && bestT.level === 0 && bestT.id === g.run.levels[0].first && g.shots === 1) ev.hint = true;
     } else {
       var depth = depthOf(bestT, g.t);
       ev.type = 'hit'; ev.depth = depth; ev.nerve = nerveMult(depth); ev.streakMult = streakMult(g.streak);

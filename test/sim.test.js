@@ -52,6 +52,32 @@ t('scoring: deeper and closer pays more; one shot per scout', () => {
   assert.strictEqual(early.type, 'open'); assert.strictEqual(early.points, S.OPEN_POINTS); assert.strictEqual(early.early, true);
 });
 
+t('hint only accompanies the first counted shot if the first scout is tagged early', () => {
+  const run = S.buildRun(7), first = run.targets[0], second = run.targets[1], nextCloud = run.targets[2];
+  function shootAt(g, tg, time, offset = 0) {
+    S.step(g, time - g.t);
+    const p = S.posAt(tg, g.t);
+    return S.shoot(g, p.x + offset, p.y);
+  }
+  const earlyTime = tg => tg.spawnT + 0.5;
+  const g = S.createGame(run);
+  assert.strictEqual(S.shoot(g, 0, 0).type, 'dry');
+  const firstEarly = shootAt(g, first, earlyTime(first));
+  assert.strictEqual(firstEarly.type, 'open'); assert.strictEqual(firstEarly.early, true);
+  assert.strictEqual(firstEarly.hint, true);
+  assert.notStrictEqual(shootAt(g, second, earlyTime(second)).hint, true);
+  assert.strictEqual(shootAt(S.createGame(run), first, earlyTime(first)).hint, true, 'a new session resets the hint');
+
+  assert.notStrictEqual(shootAt(S.createGame(run), first, first.tEnter + 0.1).hint, true, 'hidden hit');
+  assert.notStrictEqual(shootAt(S.createGame(run), first, first.tExit + 0.1).hint, true, 'late tag');
+  assert.notStrictEqual(shootAt(S.createGame(run), first, earlyTime(first), 100).hint, true, 'wide miss is not too early');
+  assert.notStrictEqual(shootAt(S.createGame(run), second, earlyTime(second)).hint, true, 'first scout escaped');
+  assert.notStrictEqual(shootAt(S.createGame(run), nextCloud, earlyTime(nextCloud)).hint, true, 'later cloud');
+  const afterHit = S.createGame(run);
+  shootAt(afterHit, first, first.tEnter + 0.1);
+  assert.notStrictEqual(shootAt(afterHit, second, earlyTime(second)).hint, true, 'not the first shot');
+});
+
 t('streak multiplies, and a miss or an escape resets it', () => {
   const run = S.buildRun(9), g = S.createGame(run);
   const hit = i => { const tg = run.targets[i]; S.step(g, tg.tEnter + 0.5 - g.t); const p = S.posAt(tg, g.t); return S.shoot(g, p.x, p.y); };

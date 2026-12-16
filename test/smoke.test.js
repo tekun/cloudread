@@ -101,6 +101,32 @@ now += 21000; raf(now);
 assert.strictEqual(G.mode, 'attract', 'idle time must include long gaps between frames');
 console.log('ok  idle play returns to attract; mouse, touch and keyboard reset the deadline');
 
+// The first early tag gives a readable, temporary hint for every firing input.
+for (const input of ['mouse', 'touch', 'keyboard']) {
+  tap(640, 360);
+  const tg = G.game.run.targets[0];
+  frames(5, () => G.game.t < tg.spawnT + 0.5);
+  const p = S.posAt(tg, G.game.t);
+  assert.ok(G.game.t < tg.tEnter && p.x >= 0 && p.x <= S.W);
+  if (input === 'keyboard') { listeners.canvas.pointermove(ev(p.x, p.y)); key(' '); }
+  else listeners.canvas.pointerdown({ ...ev(p.x, p.y), pointerType: input });
+  assert.strictEqual(G.game.open, 1);
+  recorded = []; frames(1 / 60); const calls = recorded; recorded = null;
+  const i = calls.findIndex(c => c.kind === 'fillText' && c.args[0] === 'WAIT UNTIL IT IS INSIDE THE CLOUD');
+  assert.ok(i >= 0, input + ' should show the hint');
+  assert.ok(calls[i - 1] && calls[i - 1].kind === 'strokeText', 'hint should have a contrasting outline');
+  frames(3);
+  recorded = []; frames(1 / 60); const after = recorded; recorded = null;
+  assert.ok(!after.some(c => c.kind === 'fillText' && c.args[0] === 'WAIT UNTIL IT IS INSIDE THE CLOUD'), 'hint should expire');
+  const second = G.game.run.targets[1];
+  frames(5, () => G.game.t < second.spawnT + 0.5);
+  const q = S.posAt(second, G.game.t); tap(q.x, q.y);
+  recorded = []; frames(1 / 60); const later = recorded; recorded = null;
+  assert.ok(!later.some(c => c.kind === 'fillText' && c.args[0] === 'WAIT UNTIL IT IS INSIDE THE CLOUD'), 'later early tags should not show the hint');
+  key('Escape');
+}
+console.log('ok  first-scout hint appears once per session for mouse, touch and keyboard');
+
 // Hidden-hit score and detail must stay legible on both the white cloud and dark sky.
 tap(640, 360);
 let hidden;
