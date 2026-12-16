@@ -133,9 +133,10 @@ letter key at a 600 px wide window, and that the result screen draws the replay.
 the aim its own way and stops on release, two keys give a diagonal, the aim stays inside the field,
 Space and Enter shoot from the aim, key auto-repeat shoots once, and losing window focus releases
 held keys. It then plays one whole session with keys only, types and saves the tag, and leaves the
-board, with no pointer event. The aim position is read from the coordinates `game.js` hands to the
-rules. In that session (seed 12345) the scripted keyboard player lands 27 of 30; its three misses are
-second scouts of a pair that the aim could not reach in time at key speed.
+board, with no pointer event. The aim position and speed are measured from the coordinates `game.js`
+hands to the rules. At that speed, a search finds that all pairs can be read by keyboard on the
+checked seeds (including today's default seed), with 0.1 s to spare between shots. The scripted
+keyboard player plans its shots and reads 30 of 30 in its session (seed 12345).
 
 These tests cannot see pixels and do not run in a browser. Layout and feel have to be checked by a
 person in a browser.

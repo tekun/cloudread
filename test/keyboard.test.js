@@ -128,6 +128,66 @@ p = aim();
 assert.ok(p.x > 230 && p.x < 290, 'keys continue from where the pointer left the aim: ' + p.x); near(p.y, 500, 0.01, 'y kept');
 console.log('ok  pointer and keys move the same aim');
 
+// Measure the speed from a fresh game, through the same shot spy used by the input tests.
+key('Escape'); key(' '); move(640, 360);
+down('ArrowRight'); frames(0.25); up('ArrowRight');
+const speed = (aim().x - 640) / 0.25;
+assert.ok(speed > 0, 'the measured keyboard aim speed must be positive');
+console.log('ok  measured keyboard aim speed: ' + speed.toFixed(1) + ' px/s');
+
+// A pair is launched in the same level, 0.5 seconds apart; waves do not overlap.
+function waves(run) {
+  const result = [];
+  for (let i = 0; i < run.targets.length; i++) {
+    const a = run.targets[i], b = run.targets[i + 1];
+    if (b && a.level === b.level && Math.abs(b.spawnT - a.spawnT - 0.5) < 1e-8) {
+      result.push([a, b]); i++;
+    } else result.push([a]);
+  }
+  return result;
+}
+
+// Search exact positions on a 1/120 s grid in both orders. Among reachable choices,
+// maximise the smaller depth; ties favour the earliest second shot.
+function pairPlan(pair, aimSpeed) {
+  const samples = pair.map(tg => {
+    const points = [];
+    for (let i = 0; ; i++) {
+      const t = tg.tEnter + i / 120;
+      if (t >= tg.tExit - 1 / 30) break;      // the key is pressed on a 1/60 s frame: keep a frame or two inside the cloud
+      const p = S.posAt(tg, t);
+      points.push({ id: tg.id, t: t, x: p.x, y: p.y, depth: (t - tg.tEnter) / (tg.tExit - tg.tEnter) });
+    }
+    return points;
+  });
+  let best = null, bestDepth = -1;
+  for (const [first, second] of [[0, 1], [1, 0]]) {
+    for (const a of samples[first]) for (const b of samples[second]) {
+      const depth = Math.min(a.depth, b.depth);
+      if (depth < bestDepth || b.t <= a.t) continue;
+      const travel = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) / aimSpeed;
+      if (b.t - a.t < travel + 0.1) continue;
+      if (depth > bestDepth || !best || b.t < best[1].t) { best = [a, b]; bestDepth = depth; }
+    }
+  }
+  return best;
+}
+
+const seeds = Array.from(new Set([12345, S.hashSeed('cloudread-' + B.dayKey()), ...Array.from({ length: 200 }, (_, i) => i + 1)]));
+let pairsChecked = 0, slowUnreachable = 0;
+for (const seed of seeds) {
+  const pairs = waves(S.buildRun(seed)).filter(wave => wave.length === 2);
+  assert.strictEqual(pairs.length, 6, 'all pair waves must be identified for seed ' + seed);
+  for (const pair of pairs) {
+    assert.ok(pairPlan(pair, speed), 'unreachable pair in seed ' + seed + ', scouts ' + pair.map(t => t.id));
+    pairsChecked++;
+    if (!pairPlan(pair, 150)) slowUnreachable++;
+  }
+}
+console.log('ok  ' + pairsChecked + ' pairs reachable at measured speed across ' + seeds.length + ' seeds');
+assert.ok(slowUnreachable > 0, 'the reachability check must find an unreachable pair at 150 px/s');
+console.log('ok  ' + slowUnreachable + ' pairs unreachable at 150 px/s');
+
 // 7. a whole session with the keyboard only: steer with arrows/WASD, shoot with Space/Enter,
 //    type the tag, save with Enter, dismiss the board with Space. No pointer event after this line.
 key('Escape');
@@ -137,8 +197,12 @@ key('Enter');
 assert.strictEqual(G.mode, 'play');
 const g = G.game, run = g.run;
 let first = 0;
-// plan: shoot each scout 45% of the way through the cloud, at the place it will be then
-const plan = run.targets.map(tg => { const t = tg.tEnter + (tg.tExit - tg.tEnter) * 0.45; const q = S.posAt(tg, t); return { id: tg.id, t: t, x: q.x, y: q.y, done: false }; })
+// Plan pairs with the reachability search and single scouts at 45% depth.
+const plan = waves(run).flatMap(wave => {
+  if (wave.length === 2) { const found = pairPlan(wave, speed); assert.ok(found); return found; }
+  const tg = wave[0], t = tg.tEnter + (tg.tExit - tg.tEnter) * 0.45, q = S.posAt(tg, t);
+  return [{ id: tg.id, t: t, x: q.x, y: q.y }];
+}).map(shot => ({ ...shot, done: false }))
   .sort((a, b) => a.t - b.t);
 const start = aim();                                 // dry probe: nothing is in the air yet
 let cx = start.x, cy = start.y;                      // our own estimate of the aim, corrected at each shot
@@ -146,7 +210,7 @@ first = shots.length;
 const held = {};
 const hold = (k, on) => { if (on && !held[k]) { down(k); held[k] = true; } else if (!on && held[k]) { up(k); held[k] = false; } };
 const useWasd = () => plan.filter(s => s.done).length % 2 === 1;     // alternate arrows and WASD per scout
-let lastT = g.t, speed = 620, fires = 0;
+let lastT = g.t, fires = 0;
 frames(130, () => {
   if (G.mode !== 'play') return false;
   // dead reckoning of the aim from the keys we hold (corrected from the spy whenever we fire)
@@ -173,9 +237,7 @@ assert.strictEqual(G.mode, 'name', 'a keyboard session must end on the name scre
 const res = G.result, mine = shots.slice(first);
 assert.strictEqual(mine.length, run.targets.length, 'one key press per scout reached the rules');
 assert.strictEqual(res.hits + res.open + res.misses, g.shots);
-// With this seed the three misses are second scouts of a pair, planned 0.05 to 0.36 s after the first
-// and 276 to 355 px away: too far for the aim's key speed. The plan is naive (same depth for both).
-assert.ok(res.hits >= res.total * 0.6, 'steering by keys must land most reads: ' + JSON.stringify(res));
+assert.strictEqual(res.hits, res.total, 'steering by keys must land every read: ' + JSON.stringify(res));
 assert.ok(res.score > 2500, 'keyboard player should reach a real score: ' + res.score);
 console.log('ok  keyboard-only session: ' + res.hits + '/' + res.total + ' reads, ' + res.open + ' open, ' + res.misses + ' misses, ' +
   res.escaped + ' escaped, score ' + res.score + ', rank ' + res.rank);
