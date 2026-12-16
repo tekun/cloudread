@@ -9,9 +9,14 @@ build notes show; the Evidence section at the end gives the file and line for ea
 
 ## 1. Summary
 
-The prototype (tag `v0.1`) was written with Claude, an AI coding assistant, before any JetBrains
-tool was used. After `v0.1`, thirteen written task briefs were run through Junie, the JetBrains AI
-coding agent, as Junie CLI: one run and one commit per brief, kept only if `npm test` passed.
+**Junie's role, plainly.** Junie did not write the core game. The v0.1 prototype (tag `v0.1`:
+rules, drawing, input, sound, leaderboard, both pages, first tests) was written first with Claude,
+another AI coding agent, before any JetBrains tool was used. After that tag, 13 follow-up tasks were
+done with Junie, the JetBrains AI coding agent, run as Junie CLI, each on the same loop:
+**brief -> run -> `npm test` -> commit.** The brief was committed to `.junie/tasks/` before the run;
+Junie ran once, non-interactively; the full suite ran afterwards; the change became one commit only
+if it passed. 13 runs, 13 commits, none dropped; net 668 lines added and 76 removed; 12 of the 13
+tasks added automated checks.
 
 The interesting part is not that an AI wrote code. It is the checks put around that code, and what
 each one found that the one before it could not:
@@ -207,13 +212,16 @@ before the fix; only the task 1 failure was reproduced independently.
 |---|---|---|---|
 | 1 | Dimmed cloud over title and result text | Changed; contrast test | `4b761e5` |
 | 2 | Hit pop-up unreadable on the cloud | Changed; outline and contrast test | `16ec435` |
-| 3 | Straight edges inside the cloud | Changed; geometry and animation test; not seen in a browser | `417002b` |
+| 3 | Straight edges inside the cloud | Changed; geometry and animation test; visible in 16 Dec headless capture | `417002b` |
 | 4 | No hint to wait for the cloud | Changed; rule and smoke tests; widened in review | `fc0b227`, `678df6d` |
-| 5 | AVG ERROR label | Changed; wording test; not seen in a browser | `44316b9` |
+| 5 | AVG ERROR label | Changed; wording test; visible in 16 Dec headless capture | `44316b9` |
 | 6 | Leaderboard background in a tall window | Changed; no automated layout test | `d506910` |
 
 Headless-browser captures at 1280 x 720 were looked at once in review, before round 2; findings 1,
-2 and 4 looked as intended there. No person has played the game or seen these screens on a booth
+2 and 4 looked as intended there. On 16 Dec, after round 2, three headless-browser screenshots of
+the live build (Edge, 1280 x 720: title, play, results) showed the title readable over the dimmer,
+the cloud without straight edges, the outlined ESCAPED pop-up and the AVG HIT ERROR label with its
+hit-radius legend. These captures are kept outside the repository. No person has played the game or seen these screens on a booth
 display. Not collected: before/after screenshots per task, and a screen recording of Junie at work.
 
 ## Evidence
