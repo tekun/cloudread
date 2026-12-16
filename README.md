@@ -25,8 +25,9 @@ Open `index.html` in a browser. No install, no build step, no network, no asset 
 The keyboard aim moves at a fixed speed (620 px per second on the 1280 px wide field) and shares one
 crosshair with the mouse.
 
-`Esc` returns to the title screen from every screen. During play it aborts the session. On the tag
-screen it discards the finished score without saving it.
+`Esc` returns to the title screen from every screen. During play it aborts the session and nothing
+is saved. On the tag screen it saves the finished score first, under the tag typed so far (`FAN` if
+empty), and skips the board.
 
 ### The nine clouds
 
@@ -60,6 +61,10 @@ On the results screen, READS is the number of hidden hits. AVG ERROR and NERVE a
 those hidden hits only; misses, hits in the open and escapes are left out. With one hidden hit, AVG
 ERROR is the distance of that one shot. The screen itself does not say this about AVG ERROR.
 
+The results screen also loops a small replay of one shot with the cloud removed: the flight path, the
+crosshair and the point of impact. It shows the hidden hit with the highest nerve; if the session had
+no hidden hit, it shows the shot with the largest error.
+
 Ranks: Fogged In, Cloud Watcher (1000), Wind Reader (2500), Storm Caller (4500), Sky Marshal (7000),
 On Cloud Nine (10000).
 
@@ -72,16 +77,17 @@ On Cloud Nine (10000).
   player walks away from the tag screen the score is saved after 25 s with whatever was typed; the
   board returns to the title after 18 s.
 - **What is saved when a player leaves mid-session**: after 20 seconds without mouse, touch or
-  keyboard input, play returns to the title and the unfinished score is not saved. `Esc` at any
-  point drops the session or the unsaved score.
+  keyboard input, play returns to the title and the unfinished score is not saved. `Esc` during
+  play does the same at once. Once a session with at least one counted shot has run to its end,
+  the score is saved: by the player, by `Esc`, or by the 25 s timeout on the tag screen.
 - **Same sky for everyone**: by default the seed is the date, so every fan on the same day plays
   the same 30 flights and scores are comparable. `index.html?seed=random` gives a new sky every
   session; `?seed=1234` fixes one.
 - **Local leaderboard, no Wi-Fi**: scores are kept in the browser's `localStorage` on the booth
   machine (500 entries, lowest dropped first). If `localStorage` is not available (some private
   modes), the game says nothing and keeps scores in memory: they show on the game's own board and
-  are lost on reload. `leaderboard.html` has no such fallback and will not show them. A write that
-  fails (storage full) is not reported either.
+  are lost on reload. `leaderboard.html` has no such fallback: it shows "Local storage unavailable"
+  and checks again every 3 s. A write that fails (storage full) is not reported.
 - **Second monitor**: open `leaderboard.html` in another window of the same browser and drag it to
   the second screen. It updates when a score is saved. `leaderboard.html?admin=1` adds CSV export
   and a clear button.
@@ -117,8 +123,9 @@ sloppy ones and blind clicking earns almost nothing; and that the leaderboard so
 survives corrupted storage. `smoke.test.js` drives the real `game.js` with fake pointer and key
 events through title, play, name entry and board, 40 sessions back to back. Its sessions aim with
 pointer events; one of them fires with Space. It also checks the title and result text contrast
-against the brightest possible cloud behind the screen dimmer, and the contrast and fade of the
-outlined hidden-hit feedback.
+against the brightest possible cloud behind the screen dimmer, the contrast and fade of the
+outlined hidden-hit feedback, the 20 s idle reset during play, the first-scout hint, every on-screen
+letter key at a 600 px wide window, and that the result screen draws the replay.
 
 `keyboard.test.js` covers keyboard aiming: each arrow key and each of W, A, S, D (either case) moves
 the aim its own way and stops on release, two keys give a diagonal, the aim stays inside the field,
@@ -144,13 +151,17 @@ characters, maps, names or art from any existing game.
   was used to start (Space), abort (Esc) and type the tag, not to aim.
 - No person has played it yet. Not tested at all: touch on a device, arrow/WASD aiming in a real
   browser, the leaderboard on a physical second monitor, difficulty for real players.
-- Found in that session and not fixed: the cloud shows faint
-  straight edges; nothing tells a new player to wait for the cloud; the on-screen tag keys are close
-  together at small window sizes (one click hit the neighbouring letter); the `leaderboard.html`
-  background does not fill a tall window.
+- Found in that session and since changed: text over the dimmed cloud,
+  the hit pop-up on the white cloud, no hint to wait for the cloud, small on-screen tag keys, the
+  `leaderboard.html` background in a tall window. These changes are covered by automated tests. Scripted
+  headless-browser captures of the title, play and result screens at 1280 x 720 were looked at once
+  during review; no person has checked them on a booth screen yet.
+- Found in that session and still open: the cloud shows faint straight edges; the AVG ERROR label
+  does not say that it covers hidden hits only.
+- The "too early" and "too late" pop-ups are plain white text and are hard to read over the pale
+  lower sky.
 - The title screen says "85 SECONDS"; the real length depends on the seed (83.8 to 86.4 s over
   seeds 1 to 300).
-- JetBrains tooling section: to be written once the JetBrains part of the build has happened.
 - Hosted demo link and demo video.
 
 ## License
