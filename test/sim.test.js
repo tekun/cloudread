@@ -1,6 +1,9 @@
 // Logic tests: node test/sim.test.js
 'use strict';
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 const S = require('../src/sim.js');
 const B = require('../src/board.js');
 let n = 0;
@@ -94,6 +97,28 @@ t('leaderboard: sorted, per-day, capped, survives broken storage, names are sani
   st.setItem(B.KEY, '{not json'); assert.deepStrictEqual(B.load(st), []);
   B.add(st, { name: 'ok', score: 1 }); assert.strictEqual(B.load(st).length, 1);
   B.clear(st); assert.strictEqual(B.load(st).length, 0);
+});
+
+t('leaderboard: blocked localStorage shows an error and recovers', () => {
+  const error = new Error('Storage blocked'); error.name = 'SecurityError';
+  const blocked = { getItem() { throw error; } };
+  assert.deepStrictEqual(B.top(blocked, 10), []);
+  function element() {
+    return { children: [], appendChild(child) { this.children.push(child); },
+      set textContent(value) { this.text = value; this.children = []; }, get textContent() { return this.text; } };
+  }
+  const elements = { list: element(), best: element() };
+  const document = { getElementById: id => elements[id], createElement: element };
+  let storage = null, refresh;
+  const window = { CloudBoard: B, addEventListener() {}, get localStorage() { if (!storage) throw error; return storage; } };
+  const html = fs.readFileSync(path.join(__dirname, '../leaderboard.html'), 'utf8');
+  const script = html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
+  vm.runInNewContext(script, { window, document, location: { search: '' }, URLSearchParams, setInterval: fn => { refresh = fn; } });
+  assert.strictEqual(elements.list.children[0].textContent, 'Local storage unavailable');
+  storage = mem(); refresh();
+  assert.strictEqual(elements.list.children[0].textContent, 'No scores yet today. Step up.');
+  storage = blocked; refresh();
+  assert.strictEqual(elements.list.children[0].textContent, 'Local storage unavailable');
 });
 
 console.log(n + ' tests passed');

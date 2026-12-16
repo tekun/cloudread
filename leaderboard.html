@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CLOUDREAD - live leaderboard</title>
 <style>
-  html, body { margin: 0; min-height: 100%; background: linear-gradient(#071c44, #1766c4); color: #fff;
-               font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
+  html { min-height: 100%; background: linear-gradient(#071c44, #1766c4); }
+  body { margin: 0; min-height: 100vh; color: #fff;
+         font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
   main { max-width: 1100px; margin: 0 auto; padding: 3vh 4vw; }
   h1 { font-size: 7vh; margin: 0; font-weight: 900; letter-spacing: 0.02em; }
   h2 { font-size: 3vh; margin: 0.5vh 0 3vh; color: #ffd45a; font-weight: 800; }
@@ -39,14 +40,20 @@
 <script>
 (function () {
   'use strict';
-  var B = window.CloudBoard, store = window.localStorage;
+  var B = window.CloudBoard, store;
   var params = new URLSearchParams(location.search);
   var seen = null;                       // ids already on screen, so a new score can be highlighted
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; e.textContent = txt; return e; }
   function render() {
-    var rows = B.top(store, 10, { day: B.dayKey() });
     var list = document.getElementById('list');
     list.textContent = '';
+    try { store = window.localStorage; store.getItem(B.KEY); } catch (e) {
+      store = null; seen = null;
+      list.appendChild(el('li', 'empty', 'Local storage unavailable'));
+      document.getElementById('best').textContent = '';
+      return;
+    }
+    var rows = B.top(store, 10, { day: B.dayKey() });
     rows.forEach(function (e, i) {
       var li = el('li', seen && !seen[e.id] ? 'new' : '', '');
       li.appendChild(el('span', 'pos', (i + 1) + '.'));
