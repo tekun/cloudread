@@ -28,7 +28,7 @@
   var buttons = [];                          // clickable areas of the current screen, rebuilt every frame
   var keys = {};
   var clock = 0, modeT = 0, acc = 0, lastTs = 0, lastInputTime = 0;
-  var result = null, nameStr = '', saved = null, runCount = 0, banner = null;
+  var result = null, nameStr = '', saved = null, runCount = 0, banner = null, replayStart = 0;
   var edge = makeEdges();
 
   function seedForRun() {
@@ -95,7 +95,7 @@
   function endPlay() {
     result = S.summary(game);
     if (game.shots === 0) { startAttract(); return; }   // nobody was playing: do not ask for a name
-    nameStr = ''; saved = null;
+    nameStr = ''; saved = null; replayStart = clock;
     setMode('name');
     sfx.end();
   }
@@ -477,21 +477,55 @@
   function drawPlay() {
     drawWorld(true); drawHud(); drawBanner();
   }
+  function drawReplay() {
+    var shot = result.bestShotData;
+    if (!shot) return;
+    var tg = game.run.targets[shot.scoutIndex];
+    var duration = shot.time - tg.spawnT;
+    var elapsed = (clock - replayStart) % (duration + 1);
+    var t = tg.spawnT + Math.min(elapsed, duration);
+    panel(870, 12, 360, 228);
+    text(shot.type === 'hit' ? 'REPLAY - HIGHEST NERVE' : 'REPLAY - LARGEST ERROR', 1050, 31, 16, '#ffd45a', 'center');
+    ctx.save(); ctx.beginPath(); ctx.rect(890, 49, 320, 180); ctx.clip();
+    ctx.translate(890, 49); ctx.scale(0.25, 0.25);
+    ctx.fillStyle = '#164a7e'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 3; ctx.setLineDash([12, 14]);
+    ctx.beginPath(); ctx.moveTo(0, S.TOP); ctx.lineTo(W, S.TOP); ctx.moveTo(0, S.BOT); ctx.lineTo(W, S.BOT); ctx.stroke();
+    ctx.strokeStyle = '#8fd0ff'; ctx.lineWidth = 6; ctx.setLineDash([12, 12]);
+    ctx.beginPath();
+    for (var tt = tg.spawnT; tt < t; tt += 1 / 30) {
+      var p = S.posAt(tg, tt);
+      if (tt === tg.spawnT) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    p = S.posAt(tg, t); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.setLineDash([]);
+    drawScout(tg, t, null);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.arc(shot.x, shot.y, 26, 0, 6.283);
+    ctx.moveTo(shot.x - 38, shot.y); ctx.lineTo(shot.x + 38, shot.y);
+    ctx.moveTo(shot.x, shot.y - 38); ctx.lineTo(shot.x, shot.y + 38); ctx.stroke();
+    if (elapsed >= duration) {
+      ctx.strokeStyle = '#ffd45a'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(shot.x, shot.y, 48, 0, 6.283); ctx.stroke();
+      ctx.fillStyle = '#ffd45a'; ctx.beginPath(); ctx.arc(shot.x, shot.y, 10, 0, 6.283); ctx.fill();
+    }
+    ctx.restore();
+  }
   function drawResultHeader() {
     drawSky(); drawCloud();
     dimScreen();
     var shown = Math.round(result.score * Math.min(1, (mode === 'name' ? modeT : 9) / 1.2));
-    text('SCORE', 250, 70, 20, '#8fd0ff', 'center');
-    text(String(shown), 250, 130, 84, '#ffffff', 'center', '900');
-    text(result.rank, 250, 200, 30, '#ffd45a', 'center', '900');
+    text('SCORE', 140, 70, 20, '#8fd0ff', 'center');
+    text(String(shown), 140, 130, 84, '#ffffff', 'center', '900', 260);
+    text(result.rank, 140, 200, 30, '#ffd45a', 'center', '900', 260);
     var stats = [['READS', result.hits + ' / ' + result.total], ['AVG ERROR', result.hits ? Math.round(result.avgErr) + ' px' : '-'],
                  ['NERVE', Math.round(result.nerve * 100) + '%'], ['BEST STREAK', String(result.bestStreak)]];
     for (var i = 0; i < stats.length; i++) {
-      var x = 560 + i * 170;
+      var x = 330 + i * 145;
       text(stats[i][0], x, 96, 15, '#8fd0ff', 'center', '700');
       text(stats[i][1], x, 136, 34, '#ffffff', 'center', '900');
     }
-    text('READS = hidden hits     NERVE = how deep in the cloud you dared to shoot', 815, 196, 14, '#8fd0ff', 'center', '600');
+    text('READS = hidden hits     NERVE = how deep in the cloud you dared to shoot', 550, 196, 14, '#8fd0ff', 'center', '600', 580);
+    drawReplay();
   }
   function drawName() {
     drawResultHeader();

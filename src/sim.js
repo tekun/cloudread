@@ -155,7 +155,7 @@
   function createGame(run) {
     return { run: run, t: 0, score: 0, streak: 0, best: 0, level: 0, done: false,
              res: run.targets.map(function () { return null; }),
-             hits: 0, open: 0, misses: 0, escaped: 0, errSum: 0, depthSum: 0, shots: 0 };
+             hits: 0, open: 0, misses: 0, escaped: 0, errSum: 0, depthSum: 0, shots: 0, bestShotData: null };
   }
   function activeTargets(g) {
     var out = [], ts = g.run.targets;
@@ -203,6 +203,12 @@
       g.hits++; g.errSum += bestD; g.depthSum += depth;
       g.streak++; if (g.streak > g.best) g.best = g.streak;
     }
+    var previous = g.bestShotData;
+    if (!previous || (ev.type === 'hit' && (previous.type !== 'hit' || ev.nerve > previous.nerve)) ||
+        (ev.type !== 'hit' && previous.type !== 'hit' && bestD > previous.error)) {
+      g.bestShotData = { scoutIndex: bestT.id, time: g.t, x: x, y: y, tx: p.x, ty: p.y,
+                         error: bestD, type: ev.type, nerve: ev.type === 'hit' ? ev.nerve : null };
+    }
     g.score += ev.points;
     g.res[bestT.id] = { type: ev.type, points: ev.points };
     ev.streak = g.streak;
@@ -229,7 +235,7 @@
              read: total ? g.hits / total : 0,
              avgErr: g.hits ? g.errSum / g.hits : 0,
              nerve: g.hits ? g.depthSum / g.hits : 0,
-             bestStreak: g.best };
+             bestStreak: g.best, bestShotData: g.bestShotData };
   }
 
   /* ---------- a scripted player: used by the attract screen and by the tests ---------- */

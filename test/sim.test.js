@@ -92,6 +92,38 @@ t('doing nothing scores 0 and the session still ends cleanly', () => {
   while (!g.done && guard++ < 1e6) S.step(g, S.DT);
   assert.ok(g.done); const s = S.summary(g);
   assert.strictEqual(s.score, 0); assert.strictEqual(s.escaped, s.total); assert.strictEqual(s.rank, 'FOGGED IN');
+  assert.strictEqual(s.bestShotData, null);
+});
+
+t('summary records the highest-nerve hit and falls back to the largest error', () => {
+  const run = S.buildRun(7), g = S.createGame(run);
+  assert.strictEqual(S.shoot(g, 0, 0).type, 'dry');
+  assert.strictEqual(S.summary(g).bestShotData, null);
+  function shot(game, index, depth, offset) {
+    const tg = run.targets[index];
+    S.step(game, tg.tEnter + (tg.tExit - tg.tEnter) * depth - game.t);
+    const p = S.posAt(tg, game.t);
+    return S.shoot(game, p.x + offset, p.y);
+  }
+  shot(g, 0, 0.3, 10);
+  const best = shot(g, 1, 0.8, 20), time = g.t;
+  shot(g, 2, 0.5, 200);
+  const data = S.summary(g).bestShotData;
+  assert.deepStrictEqual(data, { scoutIndex: 1, time, x: best.x, y: best.y, tx: best.tx, ty: best.ty,
+    error: best.d, type: 'hit', nerve: best.nerve });
+  assert.deepStrictEqual(S.summary(g).bestShotData, data, 'summary must be deterministic');
+
+  const misses = S.createGame(run);
+  shot(misses, 0, 0.5, 100);
+  const worst = shot(misses, 1, 0.5, 200);
+  const fallback = S.summary(misses).bestShotData;
+  assert.strictEqual(fallback.scoutIndex, 1);
+  assert.strictEqual(fallback.type, 'miss');
+  assert.strictEqual(fallback.error, worst.d);
+  assert.strictEqual(fallback.x, worst.x);
+  assert.strictEqual(fallback.tx, worst.tx);
+  const replacesFallback = shot(misses, 2, 0.2, 0);
+  assert.strictEqual(S.summary(misses).bestShotData.scoutIndex, replacesFallback.target.id);
 });
 
 t('skill separates: steady + brave beats sloppy, and blind clicking earns next to nothing', () => {

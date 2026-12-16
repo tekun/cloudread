@@ -13,7 +13,7 @@ const ctx = new Proxy({}, {
     if (k in t) return t[k];
     if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
     if (k === 'measureText') return s => ({ width: String(s).length * 10 });
-    if (k === 'fillRect' || k === 'fillText' || k === 'strokeText') return (...args) => {
+    if (k === 'fillRect' || k === 'fillText' || k === 'strokeText' || k === 'translate' || k === 'arc') return (...args) => {
       drawCalls++;
       if (recorded) recorded.push({ kind: k, args, color: k === 'strokeText' ? t.strokeStyle : t.fillStyle, lineWidth: t.lineWidth });
     };
@@ -178,8 +178,24 @@ function playSession(skill, name, useKeys) {
   });
   assert.strictEqual(G.mode, 'name', 'session must end on the name screen');
   const res = G.result;
-  if (name === 'zoe') checkScreenContrast(['SCORE', 'READS', 'AVG ERROR', 'NERVE', 'BEST STREAK',
-    'READS = hidden hits     NERVE = how deep in the cloud you dared to shoot']);
+  if (name === 'zoe') {
+    checkScreenContrast(['SCORE', 'READS', 'AVG ERROR', 'NERVE', 'BEST STREAK',
+      'READS = hidden hits     NERVE = how deep in the cloud you dared to shoot']);
+    assert.ok(res.bestShotData);
+    recorded = []; frames(6); const calls = recorded; recorded = null;
+    assert.ok(calls.some(c => c.kind === 'fillText' && c.args[0] === 'REPLAY - HIGHEST NERVE'));
+    const positions = calls.filter(c => c.kind === 'translate' && c.args[0] !== 890);
+    assert.ok(positions.length > 10, 'the replay should draw the scout throughout the loop');
+    assert.ok(new Set(positions.map(c => c.args.map(v => Math.round(v)).join(','))).size > 10,
+      'the replay scout should move along its path');
+    const tg = g.run.targets[res.bestShotData.scoutIndex];
+    assert.ok(positions.some((p, i) => i && (p.args[0] - positions[i - 1].args[0]) * tg.dir < -50),
+      'the replay should return to the start of the path');
+    for (const radius of [26, 48]) assert.ok(calls.some(c => c.kind === 'arc' && c.args[0] === res.bestShotData.x &&
+      c.args[1] === res.bestShotData.y && c.args[2] === radius), 'missing replay crosshair or impact');
+    assert.ok(calls.some(c => c.kind === 'fillRect' && c.args[2] === S.W && c.args[3] === S.H && c.color === '#164a7e'),
+      'the replay should cover the cloud with a clear sky');
+  }
   assert.strictEqual(res.score, g.score);
   if (name === null) { frames(26); }                      // walk away: saved as FAN by the timeout
   else { for (const ch of name) key(ch); key('Enter'); }
