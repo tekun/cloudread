@@ -123,9 +123,10 @@ twelve mismatches between the README or notes and the code. Examples:
 What was done: the README was rewritten to say what the code does, and `test/keyboard.test.js` was
 added to `npm test`. The game does not expose the aim position, so the test wraps the rules'
 `shoot` function and reads the coordinates the game passes to it. It plays a whole session with
-keys only and lands 27 of 30; the three misses are second targets of a pair that the aim, moving at
-620 px per second, cannot reach in time. That is recorded as a design question for human testing,
-not as a fault. The idle-timeout gap became Junie task 6.
+keys only and first landed 27 of 30. We first read the three misses as pairs the aim (620 px per
+second) cannot reach in time. A later measurement showed that reading was wrong: over 202 seeds
+(1212 pairs) every pair can be read with both scouts hidden at that speed; the misses came from the
+scripted player firing both scouts at the same depth. Junie task 14 turned this into tests (below). The idle-timeout gap became Junie task 6.
 
 ## 7. Stage 2: Junie CLI
 
@@ -176,6 +177,7 @@ Junie restyled the overlay and left the cloud drawn behind it.
 | 11 Results header | `1f0954f` | Width limits on the score row; columns respaced | Boxes at least 16 px apart for scores to 999,999 at three window sizes | Junie: manual visual check not performed |
 | 12 Cloud shading | `417002b` | Clip removed; inner puffs kept inside the body and faded at edges | Over 60 s no visible puff crosses the edge, jumps or pops | Junie: manual browser viewing not performed |
 | 13 AVG ERROR wording | `44316b9` | Label AVG HIT ERROR plus a legend line with the 70 px hit radius; statistic unchanged | Wording, radius, rounded average, `-` with no hidden hit | Committed by Junie itself |
+| 14 Keyboard reachability | `9329011` | Tests and README only; keyboard speed unchanged | Aim speed measured from `game.js`; all 1212 pairs reachable on 202 seeds; check fails at 150 px/s; keyboard-only session 30/30 | Run stopped by the machine's low-memory guard during its final `npm test`; that run failed 29/30 (a shot planned a frame before exit), fixed and committed in review |
 
 In tasks 2, 3, 4, 5, 6, 8 and 9 the logs show the same order: run tests, edit a test, run tests,
 edit the source, run tests. For tasks 3, 4, 8 and 10 to 13 Junie's summary says the new test failed
@@ -242,8 +244,8 @@ owner's build notes, which are not in this repository.
 | 40 sessions, caps 24 effects / 300 particles | `test/smoke.test.js:436-441`; `src/game.js:194`, `src/game.js:201` |
 | Leaderboard cap keeps the best score | `src/board.js:8`, `src/board.js:37-40`; `test/sim.test.js:154-156`; fault story: notes |
 | Browser session and six findings (15 Dec) | Notes; findings 1 to 6 map to the commits in 7.6 |
-| Keyboard test reads aim via a `shoot` wrapper; 27 of 30; 620 px/s | `test/keyboard.test.js:1-5`, `test/keyboard.test.js:41-42`, `test/keyboard.test.js:131-181`; `src/game.js:228` |
-| Junie version, task order, failures, own notes | Junie CLI terminal logs for all thirteen runs (kept outside the repo: they contain machine paths) |
-| Briefs and agent rules | `.junie/AGENTS.md`, `.junie/tasks/01.md` to `13.md` |
+| Keyboard test reads aim via a `shoot` wrapper; all pairs reachable, 30 of 30; 620 px/s | `test/keyboard.test.js:1-5`, `test/keyboard.test.js:41-42`, `test/keyboard.test.js:131-243`; `src/game.js:228` |
+| Junie version, task order, failures, own notes | Junie CLI terminal logs for all fourteen runs (kept outside the repo: they contain machine paths) |
+| Briefs and agent rules | `.junie/AGENTS.md`, `.junie/tasks/01.md` to `14.md` |
 | Round sizes | `git diff --shortstat 15fa4a9..7340f7e` (8 files incl. the stray video, +408 -49); `git diff --shortstat 79c4f32..44316b9` (3 files, +260 -27) |
 | Commits made by Junie itself | `git log -1 f9c560d`, `git log -1 44316b9` (`Co-authored-by: Junie` trailer) |
