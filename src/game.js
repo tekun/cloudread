@@ -435,9 +435,12 @@
     if (withCrosshair) drawCrosshair(cross.x, cross.y, 1);
     else if (bot) { var a = bot.aim(game); if (a) drawCrosshair(a.x, a.y, 0.7); }
   }
+  function dimScreen() {
+    ctx.fillStyle = 'rgba(4,16,40,0.86)'; ctx.fillRect(0, 0, W, H);
+  }
   function drawAttract() {
     drawWorld(false);
-    ctx.fillStyle = 'rgba(4,16,40,0.55)'; ctx.fillRect(0, 0, W, H);
+    dimScreen();
     text('CLOUDREAD', 70, 130, 110, '#ffffff', 'left', '900');
     text('9 CLOUDS.  85 SECONDS.  CAN YOU SHOOT WHAT YOU CANNOT SEE?', 74, 205, 24, '#ffd45a', 'left', '800', 1130);
     var rules = ['1   Scouts fly into the cloud and vanish.',
@@ -455,7 +458,7 @@
   }
   function drawResultHeader() {
     drawSky(); drawCloud();
-    ctx.fillStyle = 'rgba(4,16,40,0.6)'; ctx.fillRect(0, 0, W, H);
+    dimScreen();
     var shown = Math.round(result.score * Math.min(1, (mode === 'name' ? modeT : 9) / 1.2));
     text('SCORE', 250, 70, 20, '#8fd0ff', 'center');
     text(String(shown), 250, 130, 84, '#ffffff', 'center', '900');

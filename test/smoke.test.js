@@ -7,11 +7,16 @@ const path = require('node:path');
 
 const listeners = { canvas: {}, window: {} };
 let raf = null, drawCalls = 0, posted = 0;
+let recorded = null;
 const ctx = new Proxy({}, {
   get(t, k) {
     if (k in t) return t[k];
     if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
     if (k === 'measureText') return s => ({ width: String(s).length * 10 });
+    if (k === 'fillRect' || k === 'fillText') return (...args) => {
+      drawCalls++;
+      if (recorded) recorded.push({ kind: k, args, color: t.fillStyle });
+    };
     return () => { drawCalls++; };
   },
   set(t, k, v) { t[k] = v; return true; }
@@ -40,8 +45,36 @@ const ev = (x, y) => ({ clientX: x, clientY: y, preventDefault() {} });
 const tap = (x, y) => listeners.canvas.pointerdown(ev(x, y));
 const key = k => listeners.window.keydown({ key: k, repeat: false, preventDefault() {} });
 
+function contrast(rgb1, rgb2) {
+  function luminance(rgb) {
+    const linear = rgb.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  }
+  const l1 = luminance(rgb1), l2 = luminance(rgb2);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+function checkScreenContrast(labels) {
+  recorded = []; frames(1 / 60); const calls = recorded; recorded = null;
+  for (const label of labels) {
+    const index = calls.findIndex(c => c.kind === 'fillText' && c.args[0] === label);
+    assert.ok(index >= 0, 'missing screen text: ' + label);
+    const dimmer = calls.slice(0, index).reverse().find(c => c.kind === 'fillRect' &&
+      c.args[0] === 0 && c.args[1] === 0 && c.args[2] === 1280 && c.args[3] === 720);
+    const rgba = dimmer && /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(dimmer.color);
+    assert.ok(rgba, 'missing full-screen dimmer behind ' + label);
+    const alpha = Number(rgba[4]);
+    const background = rgba.slice(1, 4).map(v => Number(v) * alpha + 255 * (1 - alpha));
+    const color = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(calls[index].color);
+    assert.ok(color, 'expected a solid text color for ' + label);
+    const ratio = contrast(color.slice(1).map(v => parseInt(v, 16)), background);
+    assert.ok(ratio >= 7, label + ' needs contrast against the brightest cloud; got ' + ratio.toFixed(2));
+  }
+}
+
 // 1. attract screen runs its own demo, forever
 assert.strictEqual(G.mode, 'attract');
+checkScreenContrast(['CLOUDREAD', '9 CLOUDS.  85 SECONDS.  CAN YOU SHOOT WHAT YOU CANNOT SEE?',
+  '1   Scouts fly into the cloud and vanish.', 'MOUSE: aim + click      TOUCH: tap      KEYS: arrows + space']);
 frames(200);
 assert.strictEqual(G.mode, 'attract'); assert.ok(drawCalls > 1000);
 console.log('ok  attract screen loops its demo for 200 s (bot score so far ' + G.game.score + ')');
@@ -59,6 +92,8 @@ function playSession(skill, name, useKeys) {
   });
   assert.strictEqual(G.mode, 'name', 'session must end on the name screen');
   const res = G.result;
+  if (name === 'zoe') checkScreenContrast(['SCORE', 'READS', 'AVG ERROR', 'NERVE', 'BEST STREAK',
+    'READS = hidden hits     NERVE = how deep in the cloud you dared to shoot']);
   assert.strictEqual(res.score, g.score);
   if (name === null) { frames(26); }                      // walk away: saved as FAN by the timeout
   else { for (const ch of name) key(ch); key('Enter'); }
@@ -67,6 +102,8 @@ function playSession(skill, name, useKeys) {
   return res;
 }
 const r1 = playSession({ depth: 0.6, sigma: 30, seed: 3 }, 'zoe');
+checkScreenContrast(['SCORE', 'READS', 'AVG ERROR', 'NERVE', 'BEST STREAK',
+  'READS = hidden hits     NERVE = how deep in the cloud you dared to shoot']);
 assert.ok(r1.score > 3000 && r1.hits > 15, 'a decent player should score: ' + JSON.stringify(r1));
 let top = B.top(window.localStorage, 5);
 assert.strictEqual(top[0].name, 'ZOE'); assert.strictEqual(top[0].score, r1.score); assert.strictEqual(posted, 1);

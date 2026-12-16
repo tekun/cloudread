@@ -118,7 +118,8 @@ that deeper and closer shots pay more; that streaks reset; that skilled scripted
 sloppy ones and blind clicking earns almost nothing; and that the leaderboard sorts, caps and
 survives corrupted storage. `smoke.test.js` drives the real `game.js` with fake pointer and key
 events through title, play, name entry and board, 40 sessions back to back. Its sessions aim with
-pointer events; one of them fires with Space.
+pointer events; one of them fires with Space. It also checks the title and result text contrast
+against the brightest possible cloud behind the screen dimmer.
 
 `keyboard.test.js` covers keyboard aiming: each arrow key and each of W, A, S, D (either case) moves
 the aim its own way and stops on release, two keys give a diagonal, the aim stays inside the field,
@@ -144,8 +145,8 @@ characters, maps, names or art from any existing game.
   was used to start (Space), abort (Esc) and type the tag, not to aim.
 - No person has played it yet. Not tested at all: touch on a device, arrow/WASD aiming in a real
   browser, the leaderboard on a physical second monitor, difficulty for real players.
-- Found in that session and not fixed: the dimmed cloud overlaps the text on the title and results
-  screens; the hit pop-up is pale yellow on the white cloud and hard to read; the cloud shows faint
+- Found in that session and not fixed: the hit pop-up is pale yellow on the white cloud and hard to
+  read; the cloud shows faint
   straight edges; nothing tells a new player to wait for the cloud; the on-screen tag keys are close
   together at small window sizes (one click hit the neighbouring letter); the `leaderboard.html`
   background does not fill a tall window.
