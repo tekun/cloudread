@@ -10,8 +10,8 @@ up to x2 on top. Tag it in the open and you get a token 15 points: no read, no n
 The skill is a real one for competitive players: predicting a moving opponent through cover you
 cannot see through, and holding your shot until it is worth the most.
 
-Status: playable prototype. Tag `v0.1` is the first version; nine follow-up tasks were then done with
-JetBrains Junie CLI (see "Built with JetBrains Junie CLI"). See "Not done yet" at the bottom.
+Status: playable prototype. Tag `v0.1` is the first version; thirteen follow-up tasks, in two rounds,
+were then done with JetBrains Junie CLI (see "Built with JetBrains Junie CLI"). See "Not done yet" at the bottom.
 
 ## Play
 
@@ -150,14 +150,14 @@ The history has two stages, and the repository keeps them apart:
 | Stage | Commits | Built with |
 |---|---|---|
 | 1. Prototype | up to tag `v0.1` (`fc90595`) | a different AI coding agent, before Junie was used |
-| 2. Junie stage | the nine task commits after `v0.1` | Junie CLI, one task brief per run |
+| 2. Junie stage | the thirteen task commits after `v0.1`, in two rounds (tasks 1 to 9, then 10 to 13) | Junie CLI, one task brief per run |
 
 How stage 2 worked:
 
 1. **Brief.** `.junie/AGENTS.md` holds the project rules for the agent. `.junie/tasks/01.md` to
-   `09.md` hold one brief per task: goal, files in scope, constraints, acceptance criteria, the test
-   that must exist. The briefs were written before Junie ran (commit `15fa4a9`) and have not been
-   edited since.
+   `13.md` hold one brief per task: goal, files in scope, constraints, acceptance criteria, the test
+   that must exist. Briefs 1 to 9 were written before the first round (commit `15fa4a9`), briefs 10
+   to 13 before the second (commit `79c4f32`); none has been edited since.
 2. **Junie.** Junie CLI was started once per brief, non-interactively, with the brief as its task.
 3. **`npm test`.** A wrapper script ran the whole test suite after each run and kept the change only
    if it passed.
@@ -174,18 +174,26 @@ How stage 2 worked:
 | 7. Colour-blind-safe palette | `07.md` | Orange and dark blue for scout, trail, crosshair and miss markers, in place of red and pale yellow | No automated test (the brief asked for none); existing suite passes | `0015964` |
 | 8. First-cloud hint | `08.md` | The rules flag an early tag of the first scout on the first counted shot; the game then shows "WAIT UNTIL IT IS INSIDE THE CLOUD" once | New rule test for the flag; new smoke test for mouse, touch and keyboard | `fc0b227` |
 | 9. Replay on the results screen | `09.md` | The summary records the highest-nerve hit (or the largest error); the results screen loops that flight without the cloud | New rule test for the recorded shot; smoke test for the replay drawing | `7340f7e` |
+| 10. Readable open-tag and escape pop-ups | `10.md` | Dark outline on the "too early" / "too late" and "ESCAPED" pop-ups, fading with the text | New smoke test: early tag low on the screen, late tag, escape; outline width, contrast, fade and expiry | `5f2f848` |
+| 11. Results header that survives long scores | `11.md` | Width limit on every text of the results score row; stat columns respaced | New smoke test: text boxes stay apart and clear of the replay panel for scores up to 999,999 and at three window sizes | `1f0954f` |
+| 12. Cloud without straight cuts | `12.md` | Inner cloud shading kept inside the cloud body and faded at its edges, in place of a clip that cut it in straight lines; opaque cloud and rules unchanged | New smoke test: cloud shape unchanged; over 60 s no visible puff crosses the body edge or pops | `417002b` |
+| 13. Say what AVG ERROR measures | `13.md` | Label AVG HIT ERROR and a legend line saying it covers hidden hits, with the 70 px hit radius for comparison; the statistic is unchanged | Smoke test for the wording, the hit radius, the number drawn and `-` with no hidden hit | `44316b9` |
 
 Notes on this table:
 
-- Task 6 has the commit title "Return idle play sessions to title" because Junie made that commit
-  itself. The other eight were committed by the wrapper script after `npm test` passed, with the
-  title of the brief.
+- Tasks 6 and 13 have the commit titles "Return idle play sessions to title" and "Clarify hit
+  error on results screens" because Junie made those commits itself. The other eleven were
+  committed by the wrapper script after `npm test` passed, with the title of the brief.
 - `npm test` passes on every one of these commits (re-run on an exported copy of each).
 - Junie did not write the `v0.1` prototype, the task briefs or this README section.
-- Commits after `7340f7e` are review work done by hand with a different AI assistant, not by Junie.
-  Each says so in its message. They remove a stray file, correct this README, add this section, and
-  widen the task 8 hint: Junie's version fired only for an early tag within the hit radius; it now
-  also fires for an early miss, which is the case the first browser session had run into.
+- The five commits between the two rounds (`39b1043` to `79c4f32`) are review work done with a
+  different AI assistant, not by Junie. Each says so in its message. They remove a stray file,
+  correct this README, add this section, widen the task 8 hint (Junie's version fired only for an
+  early tag within the hit radius; it now also fires for an early miss, which is the case the first
+  browser session had run into), and add briefs 10 to 13. The four round-2 commits were reviewed
+  the same way and needed no fix.
+- The changes from tasks 10 to 13 are checked by automated tests only; nobody has looked at them in
+  a browser yet.
 - What nobody has done yet is listed under "Not done yet".
 
 ## Originality
