@@ -105,8 +105,8 @@ on-screen keys and the keyboard, and the same score shown on `leaderboard.html`.
 aimed at T landed on F; the on-screen keys were close together at that window size.
 
 None of these was fixed in stage 1; they were set aside as work for the Junie stage. An agent that
-plays through screenshots is too slow to judge difficulty or feel, and touch on a real device and
-the leaderboard on a physical second monitor are untested.
+plays through screenshots is too slow to judge difficulty or feel. Touch and the second screen were
+later checked by emulation (7.7); a real touch screen and a physical second monitor are untested.
 
 ## 6. Check 3: auditing the project's own texts against the code
 
@@ -170,7 +170,7 @@ Junie restyled the overlay and left the cloud drawn behind it.
 | 4 On-screen keys | `0676ec5` | Keys 58 x 60 to 62 x 68 (21% more area) | At 600 px width, two corners of all 26 keys and the gaps | Junie: "Manual browser/touch check not performed." |
 | 5 `Esc` on tag screen | `d3b71c1` | Save, then return to title | Saved as BOB, saved as FAN, nothing saved on `Esc` during play | README not updated; fixed in review |
 | 6 Idle timeout | `f9c560d` | Play returns to title after 20 s without input | Fake clock: 19.9 s stays, 21 s is on title; each input kind resets | Committed by Junie itself; its README sentence contradicted task 5, fixed in review |
-| 7 Palette | `0015964` | Orange and dark blue in place of red and pale yellow | None (brief asked for none) | Junie reports a numeric colour-vision check; no simulator or person has checked it |
+| 7 Palette | `0015964` | Orange and dark blue in place of red and pale yellow | None (brief asked for none) | Junie reports a numeric colour-vision check. Simulated on 17 Dec (7.7): mid-sky contrast was below 3:1; fixed with a halo, not by Junie |
 | 8 First-cloud hint | `fc0b227` | `hint` flag; banner "WAIT UNTIL IT IS INSIDE THE CLOUD", once per session | Rule test; smoke test for mouse, touch and keyboard | Junie hinted only for early shots within the hit radius; the finding was a wide miss. Widened in review (`678df6d`) |
 | 9 Replay | `7340f7e` | Best-nerve hit (or largest error) replayed on the results screen | Rule test for the recorded shot; smoke test for the replay | Junie's capture video was committed by the wrapper's `git add -A`; removed in review (`39b1043`) |
 | 10 Open-tag / escape pop-ups | `5f2f848` | Fading dark outline on "too early", "too late", "ESCAPED" | Outline at least 4 px, contrast at least 4.5:1, fade, expiry | Junie: manual browser check not performed |
@@ -226,6 +226,22 @@ the cloud without straight edges, the outlined ESCAPED pop-up and the AVG HIT ER
 hit-radius legend. These captures are kept outside the repository. No person has played the game or seen these screens on a booth
 display. Not collected: before/after screenshots per task, and a screen recording of Junie at work.
 
+### 7.7 Device checks without a person (17 Dec, Claude, not Junie)
+
+A review by another model named three open gaps: palette never checked for colour blindness, touch
+and second monitor never tried. What could be checked by machine was checked; the rest is listed.
+
+| Check | How | Result |
+|---|---|---|
+| Colour vision | Headless Edge screenshots (play with a visible scout, crosshair over the cloud, a miss marker and pop-up; results; `leaderboard.html`), simulated with Machado 2009 at full severity for protanopia, deuteranopia, tritanopia; CIEDE2000 and WCAG contrast per pair (`tools/cvd_check.py`) | Before: in the mid-blue band of the sky (about y 250 to 480) neither the orange fill nor the navy outline of the scout reached 3:1, also in normal vision (worst 2.40, protanopia); the same for the miss marker and MISS label; the nerve multiplier (#c26a00) was 2.13:1 on the cloud (deuteranopia); on `leaderboard.html` the new-score row (2.69:1) and the striped rows near the bottom fell below 3:1. Fix, edges before colours: a thin white halo under the scout, miss marker, MISS label and nerve ring/multiplier; the new-score row marked by a bright frame on a dark row; the page gradient ends darker. After: every pair passes in all four visions. The miss marker and the scout share their colours on purpose (the marker shows where that scout was); they differ by shape (hollow X and ring vs filled arrow), which a test now guards |
+| Touch | `Emulation.setTouchEmulationEnabled` + `Input.dispatchTouchEvent` at 1280 x 720 and 1024 x 768 (`tools/device-check.js`): start, three shots, tag by on-screen keys, save, next player | No bug found: one pointerdown per tap, no dblclick, tag saved exactly (QAZ), the NEXT PLAYER tap does not also start a game, no `:hover` rules exist. Smallest target side 46.4 CSS px (NEXT PLAYER height at 1024 x 768; letter keys 49.6 x 54.4) |
+| Second monitor | `index.html` and `leaderboard.html` in two tabs of one browser, BroadcastChannel removed from the board tab | The board showed the new score within 10 ms of the SAVE click, through the storage event, without reload (the 3 s poll was not needed) |
+
+`test/devices.test.js` (in `npm test`) repeats all three without a browser, on the colours `game.js`
+really draws, and fails if the halo is removed. Still needs a person or real hardware: people with
+colour-vision deficiency (simulation is a model), a physical touch screen (palm, multi-touch, glare,
+calibration), two physical displays on one machine, and a full day of booth use.
+
 ## Evidence
 
 Paths are relative to the repository root, at commit `6cec0f8` or later. "Notes" means the project
@@ -237,7 +253,8 @@ owner's build notes, which are not in this repository.
 | Rules file has no page access, loads in browser and Node | `src/sim.js:1-5` |
 | Flights computed once, then looked up | `src/sim.js:80-101`, `src/sim.js:142-148` |
 | One scripted player for demo and tests | `src/sim.js:245-287` |
-| Read-only state view | `src/game.js:586-590` |
+| Read-only state view | `src/game.js:598-604` |
+| Colour vision, touch, second monitor (17 Dec) | `test/devices.test.js`; `tools/device-check.js`, `tools/cvd_check.py`; `docs/device-check/` |
 | 300-seed fairness test (0.45 s, 0.8 to 2.6 s, limits) | `test/sim.test.js:21-39` |
 | Skill ordering, medians, centre-spam scores 0 | `test/sim.test.js:131-143`; `npm test` output |
 | Smoke test drives real `game.js`; cannot see pixels | `test/smoke.test.js:1-3`, `test/smoke.test.js:8-55` |

@@ -263,9 +263,16 @@
   }
 
   /* ---------- drawing helpers ---------- */
-  function text(str, x, y, size, color, align, weight, maxW, outline) {
+  // outline: dark edge around the letters; halo: light rim outside that edge, so the word keeps a
+  // 3:1 edge on mid-blue sky too, where both orange and navy fall below 3:1 (colour-vision check).
+  function text(str, x, y, size, color, align, weight, maxW, outline, halo) {
     ctx.font = (weight || '800') + ' ' + size + 'px ' + FONT;
     ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
+    if (halo) {
+      ctx.save(); ctx.strokeStyle = halo; ctx.lineWidth = (size >= 30 ? 7 : 5) + 4; ctx.lineJoin = 'round';
+      if (maxW) ctx.strokeText(str, x, y, maxW); else ctx.strokeText(str, x, y);
+      ctx.restore();
+    }
     if (outline) {
       ctx.save(); ctx.strokeStyle = outline; ctx.lineWidth = size >= 30 ? 7 : 5; ctx.lineJoin = 'round';
       if (maxW) ctx.strokeText(str, x, y, maxW); else ctx.strokeText(str, x, y);
@@ -328,6 +335,7 @@
     }
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
     ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-14, -13); ctx.lineTo(-6, 0); ctx.lineTo(-14, 13); ctx.closePath();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.stroke();   // halo: edge on mid-blue sky
     ctx.fillStyle = ghost || '#ffb21f'; ctx.fill();
     ctx.strokeStyle = '#003366'; ctx.lineWidth = 2.5; ctx.stroke();
     ctx.restore();
@@ -365,6 +373,7 @@
     ctx.restore();
   }
   function strokeMiss(a) {
+    ctx.strokeStyle = 'rgba(255,255,255,' + a + ')'; ctx.lineWidth = 10; ctx.stroke();    // halo, as on the scout
     ctx.strokeStyle = 'rgba(0,51,102,' + a + ')'; ctx.lineWidth = 7; ctx.stroke();
     ctx.strokeStyle = 'rgba(255,178,31,' + a + ')'; ctx.lineWidth = 3; ctx.stroke();
   }
@@ -387,8 +396,8 @@
         ctx.beginPath(); ctx.arc(f.x, f.y, S.HIT_R * Math.min(1, u * 4), 0, 6.283); strokeMiss(a);
         ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.tx, f.ty); strokeMiss(a); ctx.setLineDash([]);
         ctx.beginPath(); ctx.moveTo(f.tx - 14, f.ty - 14); ctx.lineTo(f.tx + 14, f.ty + 14); ctx.moveTo(f.tx + 14, f.ty - 14); ctx.lineTo(f.tx - 14, f.ty + 14); strokeMiss(a);
-        text(f.text, f.x, f.y - 40, 30, 'rgba(255,178,31,' + a + ')', 'center', '900', null, 'rgba(0,51,102,' + a + ')');
-        text(f.sub, f.x, f.y - 14, 16, 'rgba(255,178,31,' + a + ')', 'center', null, null, 'rgba(0,51,102,' + a + ')');
+        text(f.text, f.x, f.y - 40, 30, 'rgba(255,178,31,' + a + ')', 'center', '900', null, 'rgba(0,51,102,' + a + ')', 'rgba(255,255,255,' + a + ')');
+        text(f.sub, f.x, f.y - 14, 16, 'rgba(255,178,31,' + a + ')', 'center', null, null, 'rgba(0,51,102,' + a + ')', 'rgba(255,255,255,' + a + ')');
       } else if (f.type === 'open') {
         text(f.text, f.tx, f.ty - 40 - u * 20, 26, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
         text(f.sub, Math.min(W - 190, Math.max(190, f.tx)), f.ty - 14 - u * 20, 15, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
@@ -411,9 +420,11 @@
     var act = S.activeTargets(game), depth = -1;
     for (var i = 0; i < act.length; i++) if (S.isHidden(act[i], game.t)) depth = Math.max(depth, S.depthOf(act[i], game.t));
     if (depth >= 0) {
-      ctx.strokeStyle = '#ffb21f'; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.arc(x, y, 34, -1.5708, -1.5708 + depth * 6.283); ctx.stroke();
-      text('x' + S.nerveMult(depth).toFixed(1), x + 44, y - 30, 20, '#c26a00', 'left', '900');
+      ctx.beginPath(); ctx.arc(x, y, 34, -1.5708, -1.5708 + depth * 6.283);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 12; ctx.stroke();      // same three-layer edge as the scout
+      ctx.strokeStyle = '#003366'; ctx.lineWidth = 9; ctx.stroke();
+      ctx.strokeStyle = '#ffb21f'; ctx.lineWidth = 5; ctx.stroke();
+      text('x' + S.nerveMult(depth).toFixed(1), x + 44, y - 30, 20, '#ffb21f', 'left', '900', null, '#003366', '#ffffff');
     }
     ctx.globalAlpha = 1;
   }
@@ -588,6 +599,8 @@
   window.CloudGame = {
     get mode() { return mode; }, get game() { return game; }, get result() { return result; },
     get counts() { return { fx: fx.length, parts: parts.length, buttons: buttons.length, runs: runCount }; },
+    get buttons() { return buttons.map(function (b) { return { x: b.x, y: b.y, w: b.w, h: b.h }; }); },   // logical px
+    get view() { return { scale: view.scale, dpr: view.dpr }; },
     toLogical: toLogical
   };
 })();

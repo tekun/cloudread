@@ -1,0 +1,1185 @@
+{
+ "method": "Machado 2009 severity 1.0 in linear RGB; CIEDE2000 (skimage); WCAG 2 contrast; pass = some part of the element reaches dE>=10 and contrast>=3 in that vision",
+ "pairs": [
+  {
+   "pair": "scout vs sky beside it (screenshot)",
+   "note": "pixels: fill 217, outline 256, white halo 178",
+   "visions": {
+    "normal": {
+     "parts": {
+      "fill": {
+       "dE2000": 66.3,
+       "contrast": 4.06
+      },
+      "outline": {
+       "dE2000": 10.4,
+       "contrast": 1.57
+      },
+      "halo": {
+       "dE2000": 54.8,
+       "contrast": 7.28
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "fill": {
+       "dE2000": 65.7,
+       "contrast": 3.21
+      },
+      "outline": {
+       "dE2000": 12.1,
+       "contrast": 1.63
+      },
+      "halo": {
+       "dE2000": 51.9,
+       "contrast": 6.51
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "fill": {
+       "dE2000": 73.1,
+       "contrast": 4.64
+      },
+      "outline": {
+       "dE2000": 10.6,
+       "contrast": 1.54
+      },
+      "halo": {
+       "dE2000": 57.0,
+       "contrast": 7.75
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "fill": {
+       "dE2000": 60.2,
+       "contrast": 3.28
+      },
+      "outline": {
+       "dE2000": 11.4,
+       "contrast": 1.65
+      },
+      "halo": {
+       "dE2000": 50.0,
+       "contrast": 6.43
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "scout vs sky, whole flight band y=100..660 (57 samples)",
+   "note": "worst sample per vision",
+   "visions": {
+    "normal": {
+     "parts": {
+      "halo @ y=520": {
+       "dE2000": 38.3,
+       "contrast": 3.56
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "outline @ y=500": {
+       "dE2000": 30.9,
+       "contrast": 3.43
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "outline @ y=540": {
+       "dE2000": 31.9,
+       "contrast": 3.68
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "outline @ y=510": {
+       "dE2000": 31.6,
+       "contrast": 3.44
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true,
+   "failing samples": []
+  },
+  {
+   "pair": "crosshair vs cloud (screenshot)",
+   "note": "core pixels 112",
+   "visions": {
+    "normal": {
+     "parts": {
+      "navy core": {
+       "dE2000": 60.1,
+       "contrast": 7.74
+      },
+      "white arms": {
+       "dE2000": 17.5,
+       "contrast": 1.63
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "navy core": {
+       "dE2000": 58.0,
+       "contrast": 7.45
+      },
+      "white arms": {
+       "dE2000": 16.6,
+       "contrast": 1.57
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "navy core": {
+       "dE2000": 61.1,
+       "contrast": 7.9
+      },
+      "white arms": {
+       "dE2000": 18.2,
+       "contrast": 1.66
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "navy core": {
+       "dE2000": 56.7,
+       "contrast": 7.16
+      },
+      "white arms": {
+       "dE2000": 18.9,
+       "contrast": 1.62
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "crosshair vs sky at y=110",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "navy core": {
+       "dE2000": 1.9,
+       "contrast": 1.01
+      },
+      "white arms": {
+       "dE2000": 72.1,
+       "contrast": 12.77
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "navy core": {
+       "dE2000": 0.8,
+       "contrast": 1.02
+      },
+      "white arms": {
+       "dE2000": 69.1,
+       "contrast": 11.9
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "navy core": {
+       "dE2000": 0.5,
+       "contrast": 1.0
+      },
+      "white arms": {
+       "dE2000": 73.6,
+       "contrast": 13.2
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "navy core": {
+       "dE2000": 0.9,
+       "contrast": 1.02
+      },
+      "white arms": {
+       "dE2000": 67.7,
+       "contrast": 11.81
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "crosshair vs sky at y=440",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "navy core": {
+       "dE2000": 23.2,
+       "contrast": 2.64
+      },
+      "white arms": {
+       "dE2000": 45.2,
+       "contrast": 4.77
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "navy core": {
+       "dE2000": 24.8,
+       "contrast": 2.77
+      },
+      "white arms": {
+       "dE2000": 42.2,
+       "contrast": 4.22
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "navy core": {
+       "dE2000": 22.1,
+       "contrast": 2.54
+      },
+      "white arms": {
+       "dE2000": 47.4,
+       "contrast": 5.18
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "navy core": {
+       "dE2000": 24.6,
+       "contrast": 2.74
+      },
+      "white arms": {
+       "dE2000": 40.8,
+       "contrast": 4.22
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "crosshair vs sky at y=650",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "navy core": {
+       "dE2000": 47.7,
+       "contrast": 5.49
+      },
+      "white arms": {
+       "dE2000": 28.9,
+       "contrast": 2.3
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "navy core": {
+       "dE2000": 49.1,
+       "contrast": 5.6
+      },
+      "white arms": {
+       "dE2000": 26.7,
+       "contrast": 2.09
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "navy core": {
+       "dE2000": 44.9,
+       "contrast": 5.37
+      },
+      "white arms": {
+       "dE2000": 30.5,
+       "contrast": 2.45
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "navy core": {
+       "dE2000": 47.5,
+       "contrast": 5.21
+      },
+      "white arms": {
+       "dE2000": 30.2,
+       "contrast": 2.22
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "nerve ring + multiplier vs cloud",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "orange": {
+       "dE2000": 41.9,
+       "contrast": 1.11
+      },
+      "navy edge": {
+       "dE2000": 60.1,
+       "contrast": 7.74
+      },
+      "white halo": {
+       "dE2000": 17.5,
+       "contrast": 1.63
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "orange": {
+       "dE2000": 44.3,
+       "contrast": 1.3
+      },
+      "navy edge": {
+       "dE2000": 58.0,
+       "contrast": 7.45
+      },
+      "white halo": {
+       "dE2000": 16.6,
+       "contrast": 1.57
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "orange": {
+       "dE2000": 45.2,
+       "contrast": 1.01
+      },
+      "navy edge": {
+       "dE2000": 61.1,
+       "contrast": 7.9
+      },
+      "white halo": {
+       "dE2000": 18.2,
+       "contrast": 1.66
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "orange": {
+       "dE2000": 39.8,
+       "contrast": 1.23
+      },
+      "navy edge": {
+       "dE2000": 56.7,
+       "contrast": 7.16
+      },
+      "white halo": {
+       "dE2000": 18.9,
+       "contrast": 1.62
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "nerve ring + multiplier vs mid sky y=440",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "orange": {
+       "dE2000": 60.3,
+       "contrast": 2.65
+      },
+      "navy edge": {
+       "dE2000": 23.2,
+       "contrast": 2.64
+      },
+      "white halo": {
+       "dE2000": 45.2,
+       "contrast": 4.77
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "orange": {
+       "dE2000": 61.5,
+       "contrast": 2.07
+      },
+      "navy edge": {
+       "dE2000": 24.8,
+       "contrast": 2.77
+      },
+      "white halo": {
+       "dE2000": 42.2,
+       "contrast": 4.22
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "orange": {
+       "dE2000": 67.6,
+       "contrast": 3.08
+      },
+      "navy edge": {
+       "dE2000": 22.1,
+       "contrast": 2.54
+      },
+      "white halo": {
+       "dE2000": 47.4,
+       "contrast": 5.18
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "orange": {
+       "dE2000": 59.4,
+       "contrast": 2.12
+      },
+      "navy edge": {
+       "dE2000": 24.6,
+       "contrast": 2.74
+      },
+      "white halo": {
+       "dE2000": 40.8,
+       "contrast": 4.22
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "miss marker vs scout",
+   "pass": null,
+   "note": "same colours in every vision, also normal vision (dE 0): told apart by SHAPE, not colour",
+   "visions": {
+    "normal": {
+     "parts": {
+      "marker vs scout": {
+       "dE2000": 0.0,
+       "contrast": 1.0
+      }
+     },
+     "pass": null
+    },
+    "protanopia": {
+     "parts": {
+      "marker vs scout": {
+       "dE2000": 0.0,
+       "contrast": 1.0
+      }
+     },
+     "pass": null
+    },
+    "deuteranopia": {
+     "parts": {
+      "marker vs scout": {
+       "dE2000": 0.0,
+       "contrast": 1.0
+      }
+     },
+     "pass": null
+    },
+    "tritanopia": {
+     "parts": {
+      "marker vs scout": {
+       "dE2000": 0.0,
+       "contrast": 1.0
+      }
+     },
+     "pass": null
+    }
+   },
+   "shape": {
+    "orange pixels within 16 px": {
+     "scout": 216,
+     "miss marker": 6
+    },
+    "scout": "solid filled arrowhead, points along flight, keeps moving",
+    "miss marker": "hollow 3 px X + growing ring + dashed line + MISS label, static, fades in 1 s"
+   }
+  },
+  {
+   "pair": "miss marker vs mid sky y=440",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "orange": {
+       "dE2000": 60.3,
+       "contrast": 2.65
+      },
+      "navy": {
+       "dE2000": 23.2,
+       "contrast": 2.64
+      },
+      "white halo": {
+       "dE2000": 45.2,
+       "contrast": 4.77
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "orange": {
+       "dE2000": 61.5,
+       "contrast": 2.07
+      },
+      "navy": {
+       "dE2000": 24.8,
+       "contrast": 2.77
+      },
+      "white halo": {
+       "dE2000": 42.2,
+       "contrast": 4.22
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "orange": {
+       "dE2000": 67.6,
+       "contrast": 3.08
+      },
+      "navy": {
+       "dE2000": 22.1,
+       "contrast": 2.54
+      },
+      "white halo": {
+       "dE2000": 47.4,
+       "contrast": 5.18
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "orange": {
+       "dE2000": 59.4,
+       "contrast": 2.12
+      },
+      "navy": {
+       "dE2000": 24.6,
+       "contrast": 2.74
+      },
+      "white halo": {
+       "dE2000": 40.8,
+       "contrast": 4.22
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "MISS pop-up vs sky beside it",
+   "note": "orange text, navy outline, white halo",
+   "visions": {
+    "normal": {
+     "parts": {
+      "orange": {
+       "dE2000": 63.6,
+       "contrast": 3.2
+      },
+      "navy": {
+       "dE2000": 18.3,
+       "contrast": 2.19
+      },
+      "white halo": {
+       "dE2000": 49.9,
+       "contrast": 5.76
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "orange": {
+       "dE2000": 63.9,
+       "contrast": 2.49
+      },
+      "navy": {
+       "dE2000": 20.1,
+       "contrast": 2.3
+      },
+      "white halo": {
+       "dE2000": 46.5,
+       "contrast": 5.08
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "orange": {
+       "dE2000": 70.8,
+       "contrast": 3.69
+      },
+      "navy": {
+       "dE2000": 17.8,
+       "contrast": 2.12
+      },
+      "white halo": {
+       "dE2000": 51.9,
+       "contrast": 6.2
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "orange": {
+       "dE2000": 58.9,
+       "contrast": 2.52
+      },
+      "navy": {
+       "dE2000": 19.8,
+       "contrast": 2.31
+      },
+      "white halo": {
+       "dE2000": 44.3,
+       "contrast": 5.01
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "results labels #8fd0ff vs dimmed screen",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "text": {
+       "dE2000": 69.5,
+       "contrast": 10.53
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 71.0,
+       "contrast": 10.96
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "text": {
+       "dE2000": 66.1,
+       "contrast": 10.2
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 69.1,
+       "contrast": 10.33
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "rank #ffd45a vs dimmed screen",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "text": {
+       "dE2000": 88.6,
+       "contrast": 12.34
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 85.0,
+       "contrast": 11.17
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "text": {
+       "dE2000": 91.8,
+       "contrast": 13.08
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 80.4,
+       "contrast": 11.18
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "board: your score #ffd45a on highlight row",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "text": {
+       "dE2000": 67.0,
+       "contrast": 5.44
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 65.7,
+       "contrast": 4.58
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "text": {
+       "dE2000": 72.0,
+       "contrast": 6.06
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 55.3,
+       "contrast": 4.59
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "board: other rows #8fd0ff on panel",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "text": {
+       "dE2000": 69.5,
+       "contrast": 10.49
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 71.0,
+       "contrast": 10.96
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "text": {
+       "dE2000": 66.0,
+       "contrast": 10.16
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 69.2,
+       "contrast": 10.38
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "leaderboard gold #ffd45a vs top of gradient",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "text": {
+       "dE2000": 86.4,
+       "contrast": 10.61
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 83.1,
+       "contrast": 9.39
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "text": {
+       "dE2000": 89.3,
+       "contrast": 11.31
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 77.0,
+       "contrast": 9.36
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "leaderboard blue #8fd0ff vs top of gradient",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "text": {
+       "dE2000": 66.1,
+       "contrast": 9.05
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 66.1,
+       "contrast": 9.21
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "text": {
+       "dE2000": 63.0,
+       "contrast": 8.82
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 64.7,
+       "contrast": 8.65
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "leaderboard gold #ffd45a vs bottom of gradient",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "text": {
+       "dE2000": 69.2,
+       "contrast": 5.08
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 67.3,
+       "contrast": 4.23
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "text": {
+       "dE2000": 73.4,
+       "contrast": 5.68
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 59.4,
+       "contrast": 4.19
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "leaderboard blue #8fd0ff vs bottom of gradient",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "text": {
+       "dE2000": 40.1,
+       "contrast": 4.33
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 37.6,
+       "contrast": 4.15
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "text": {
+       "dE2000": 40.6,
+       "contrast": 4.43
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 36.1,
+       "contrast": 3.87
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "leaderboard new-score row: score #ffd45a",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "text": {
+       "dE2000": 89.0,
+       "contrast": 13.1
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 85.5,
+       "contrast": 11.97
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "text": {
+       "dE2000": 91.7,
+       "contrast": 13.8
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 80.3,
+       "contrast": 12.0
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "leaderboard new-score row: rank/pos #8fd0ff",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "text": {
+       "dE2000": 70.9,
+       "contrast": 11.17
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 72.5,
+       "contrast": 11.75
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "text": {
+       "dE2000": 67.3,
+       "contrast": 10.77
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 71.1,
+       "contrast": 11.09
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  },
+  {
+   "pair": "leaderboard new-score row: name #ffffff",
+   "note": "",
+   "visions": {
+    "normal": {
+     "parts": {
+      "text": {
+       "dE2000": 93.0,
+       "contrast": 18.57
+      }
+     },
+     "pass": true
+    },
+    "protanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 91.3,
+       "contrast": 18.22
+      }
+     },
+     "pass": true
+    },
+    "deuteranopia": {
+     "parts": {
+      "text": {
+       "dE2000": 93.8,
+       "contrast": 18.77
+      }
+     },
+     "pass": true
+    },
+    "tritanopia": {
+     "parts": {
+      "text": {
+       "dE2000": 90.8,
+       "contrast": 18.23
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": true
+  }
+ ],
+ "failing": []
+}

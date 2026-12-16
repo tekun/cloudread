@@ -6,6 +6,6 @@
   "license": "MIT",
   "scripts": {
     "check": "node --check src/sim.js && node --check src/board.js && node --check src/game.js",
-    "test": "npm run check && node test/sim.test.js && node test/smoke.test.js && node test/keyboard.test.js"
+    "test": "npm run check && node test/sim.test.js && node test/smoke.test.js && node test/keyboard.test.js && node test/devices.test.js"
   }
 }

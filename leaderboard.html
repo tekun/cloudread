@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CLOUDREAD - live leaderboard</title>
 <style>
-  html { min-height: 100%; background: linear-gradient(#071c44, #1766c4); }
+  html { min-height: 100%; background: linear-gradient(#071c44, #1458a8); }  /* bottom was #1766c4: pale-blue rank text on striped rows fell below 3:1 */
   body { margin: 0; min-height: 100vh; color: #fff;
          font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; }
   main { max-width: 1100px; margin: 0 auto; padding: 3vh 4vw; }
@@ -14,7 +14,9 @@
   ol { list-style: none; margin: 0; padding: 0; }
   li { display: flex; align-items: center; font-size: 5.2vh; font-weight: 800; padding: 0.9vh 2vw; border-radius: 1.2vh; }
   li:nth-child(odd) { background: rgba(255,255,255,0.08); }
-  li.new { background: rgba(25,160,255,0.6); animation: pop 1.2s ease-out; }
+  /* new score: marked by a bright frame on a dark row, not by a light fill (gold and pale blue text
+     fell below 3:1 on the old light-blue fill in protanopia/tritanopia simulation) */
+  li.new { background: rgba(4,16,40,0.9); box-shadow: inset 0 0 0 0.45vh #19a0ff; animation: pop 1.2s ease-out; }
   .pos { width: 9vw; color: #8fd0ff; } .name { flex: 1; } .rank { font-size: 2.2vh; color: #8fd0ff; margin-right: 3vw; }
   .score { color: #ffd45a; font-weight: 900; }
   .empty { font-size: 3.5vh; color: #8fd0ff; padding: 4vh 0; }

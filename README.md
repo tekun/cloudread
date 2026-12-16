@@ -109,6 +109,9 @@ src/game.js         screens, canvas drawing, input, synthesised sound
 test/sim.test.js    rules and leaderboard tests
 test/smoke.test.js  runs game.js against a fake browser through whole sessions
 test/keyboard.test.js  same fake browser, keyboard input only
+test/devices.test.js   colour vision, touch targets, second-monitor update (fake browser)
+tools/device-check.js  optional: the same checks in a real headless browser (not part of npm test)
+tools/cvd_check.py     optional: colour-vision simulation of those screenshots
 ```
 
 Plain JavaScript and Canvas 2D, no dependencies. `npm test` needs only Node.
@@ -138,8 +141,17 @@ hands to the rules. At that speed, a search finds that all pairs can be read by 
 checked seeds (including today's default seed), with 0.1 s to spare between shots. The scripted
 keyboard player plans its shots and reads 30 of 30 in its session (seed 12345).
 
-These tests cannot see pixels and do not run in a browser. Layout and feel have to be checked by a
-person in a browser.
+`devices.test.js` takes the colours `game.js` actually draws and simulates protanopia, deuteranopia
+and tritanopia (Machado 2009, full severity): the scout, crosshair, miss marker, MISS label and
+nerve ring must each keep one colour at CIEDE2000 >= 10 and contrast >= 3:1 against every sky colour
+of the flight band and the cloud; the same for the leaderboard text. It checks that every on-screen
+button is at least 44 CSS px at 1280 x 720 and 1024 x 768, that one tap is one shot or one letter,
+and that a saved score reaches `leaderboard.html` through the storage event without a reload.
+
+These tests cannot see pixels and do not run in a browser. `tools/device-check.js` repeats the
+touch, second-tab and screenshot checks in headless Edge with emulated touch; results and
+colour-vision comparison images are in `docs/device-check/`. Feel, a physical touch screen and a
+physical second monitor still have to be checked by a person.
 
 ## Built with JetBrains Junie CLI
 

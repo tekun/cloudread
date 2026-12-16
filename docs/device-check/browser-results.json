@@ -1,0 +1,192 @@
+{
+  "when": "2026-12-16T21:28:50.322Z",
+  "browser": "Edg/159.0.4402.55",
+  "screens": {
+    "main": {
+      "shot": {
+        "id": 0,
+        "tx": 1136.7500000000027,
+        "ty": 297.2899692058563,
+        "sx": 1136.7500000000027,
+        "sy": 427.2899692058563,
+        "t": 3.024999999999992,
+        "cloud": [
+          410,
+          950
+        ]
+      },
+      "crosshair": {
+        "x": 680,
+        "y": 470
+      },
+      "t": 3.274999999999991,
+      "scouts": [
+        {
+          "id": 0,
+          "x": 1054.250000000003,
+          "y": 297.2899692058563
+        }
+      ],
+      "missedScoutResult": {
+        "type": "miss",
+        "points": 0
+      }
+    },
+    "result": {
+      "score": 8815,
+      "rank": "SKY MARSHAL",
+      "total": 30,
+      "hits": 29,
+      "open": 0,
+      "misses": 1,
+      "escaped": 0,
+      "read": 0.9666666666666667,
+      "avgErr": 15,
+      "nerve": 0.4158141464841496,
+      "bestStreak": 29,
+      "bestShotData": {
+        "scoutIndex": 27,
+        "time": 79.50833333334268,
+        "x": 680.9942069107411,
+        "y": 333.3464427657049,
+        "tx": 668.9942069107411,
+        "ty": 342.3464427657049,
+        "error": 15,
+        "type": "hit",
+        "nerve": 2.046153846171107
+      }
+    }
+  },
+  "touch": [
+    {
+      "viewport": "1280x720",
+      "scale": 1,
+      "problems": [],
+      "startedByOneTap": true,
+      "shots": [
+        {
+          "deltaShots": 1,
+          "result": "hit"
+        },
+        {
+          "deltaShots": 1,
+          "result": "hit"
+        },
+        {
+          "deltaShots": 1,
+          "result": "hit"
+        }
+      ],
+      "reachedNameScreen": true,
+      "savedTag": "QAZ",
+      "tagExact": true,
+      "modeAfterSave": "board",
+      "modeAfterNextPlayer": "attract",
+      "events": {
+        "pointerdown": {
+          "touch": 14
+        },
+        "pointerup": 14,
+        "mousedown": 0,
+        "mouseup": 0,
+        "click": 14,
+        "touchstart": 14,
+        "touchend": 14,
+        "dblclick": 0
+      },
+      "taps": 14,
+      "onePointerdownPerTap": true,
+      "dblclick": 0,
+      "hoverRules": 0,
+      "cursorDuringPlayIsNone": true,
+      "targetsCssPx": {
+        "letterKey": [
+          62,
+          68
+        ],
+        "DELETE": [
+          200,
+          62
+        ],
+        "SAVE SCORE": [
+          220,
+          62
+        ],
+        "NEXT PLAYER": [
+          300,
+          58
+        ]
+      }
+    },
+    {
+      "viewport": "1024x768",
+      "scale": 0.8,
+      "problems": [],
+      "startedByOneTap": true,
+      "shots": [
+        {
+          "deltaShots": 1,
+          "result": "hit"
+        },
+        {
+          "deltaShots": 1,
+          "result": "hit"
+        },
+        {
+          "deltaShots": 1,
+          "result": "hit"
+        }
+      ],
+      "reachedNameScreen": true,
+      "savedTag": "QAZ",
+      "tagExact": true,
+      "modeAfterSave": "board",
+      "modeAfterNextPlayer": "attract",
+      "events": {
+        "pointerdown": {
+          "touch": 14
+        },
+        "pointerup": 14,
+        "mousedown": 0,
+        "mouseup": 0,
+        "click": 14,
+        "touchstart": 14,
+        "touchend": 14,
+        "dblclick": 0
+      },
+      "taps": 14,
+      "onePointerdownPerTap": true,
+      "dblclick": 0,
+      "hoverRules": 0,
+      "cursorDuringPlayIsNone": true,
+      "targetsCssPx": {
+        "letterKey": [
+          49.6,
+          54.4
+        ],
+        "DELETE": [
+          160,
+          49.6
+        ],
+        "SAVE SCORE": [
+          176,
+          49.6
+        ],
+        "NEXT PLAYER": [
+          240,
+          46.4
+        ]
+      }
+    }
+  ],
+  "secondTab": {
+    "before": "No scores yet today. Step up.",
+    "after": "1.TCHSKY MARSHAL8815",
+    "storageEvents": 1,
+    "listUpdatedMsAfterSaveClick": 9,
+    "storageEventMsAfterSaveClick": 8,
+    "highlightedNewRows": 1,
+    "broadcastChannelDisabled": true,
+    "pass": true
+  }
+}
