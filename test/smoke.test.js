@@ -165,6 +165,65 @@ key('Escape');
 assert.strictEqual(G.mode, 'attract');
 console.log('ok  hidden-hit feedback has contrasting outlines and fades away');
 
+// Open tags and escapes need their own contrast even over the pale sky or cloud.
+function checkOpenEscapedFeedback(labels) {
+  recorded = []; frames(1 / 60); const calls = recorded; recorded = null;
+  return labels.map(label => {
+    const index = calls.findIndex(c => c.kind === 'fillText' && c.args[0] === label);
+    assert.ok(index >= 0, 'missing feedback: ' + label);
+    const fill = calls[index], outline = calls[index - 1];
+    assert.ok(outline && outline.kind === 'strokeText', 'missing outline behind ' + label);
+    assert.deepStrictEqual(outline.args, fill.args, 'outline must follow ' + label);
+    assert.ok(outline.lineWidth >= 4, 'outline must be at least 4 px wide');
+    const fg = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(fill.color);
+    const bg = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(outline.color);
+    assert.ok(fg && bg, 'feedback text and outline must have explicit RGBA colors');
+    assert.strictEqual(Number(fg[4]), Number(bg[4]), 'text and outline must fade together');
+    assert.ok(contrast(fg.slice(1, 4).map(Number), bg.slice(1, 4).map(Number)) >= 4.5,
+      label + ' must contrast with its outline');
+    return Number(fg[4]);
+  });
+}
+const feedbackFailures = [];
+for (const kind of ['early', 'late', 'escaped']) {
+  tap(640, 360);
+  try {
+    const tg = G.game.run.targets[kind === 'late' ? 0 : 1];
+    if (kind === 'early') {
+      frames(10, () => G.game.t < tg.spawnT + 0.5);
+      const p = S.posAt(tg, G.game.t);
+      assert.ok(G.game.t < tg.tEnter && p.y > 456, 'early tag must cover the pale lower sky');
+      tap(p.x, p.y);
+      assert.strictEqual(G.game.res[tg.id].type, 'open');
+    } else if (kind === 'late') {
+      frames(10, () => G.game.t <= tg.tExit);
+      assert.ok(G.game.t > tg.tExit && G.game.t < tg.tGone, 'late tag must be after exit and before escape');
+      const p = S.posAt(tg, G.game.t); tap(p.x, p.y);
+      assert.strictEqual(G.game.res[tg.id].type, 'open');
+    } else {
+      frames(12, () => G.game.t < tg.tGone);
+      assert.strictEqual(G.game.res[tg.id].type, 'escaped');
+    }
+    const labels = kind === 'escaped' ? ['ESCAPED'] : ['+15', kind === 'early' ?
+      'TOO EARLY - WAIT FOR THE CLOUD' : 'TOO LATE - IT WAS OUT'];
+    const initial = checkOpenEscapedFeedback(labels);
+    frames(0.5);
+    const faded = checkOpenEscapedFeedback(labels);
+    assert.ok(faded.every((alpha, i) => alpha > 0 && alpha < initial[i]), kind + ' feedback should fade');
+    frames(0.6);
+    recorded = []; frames(1 / 60); const after = recorded; recorded = null;
+    assert.ok(!after.some(c => (c.kind === 'fillText' || c.kind === 'strokeText') && labels.includes(c.args[0])),
+      kind + ' feedback should expire completely');
+  } catch (error) {
+    feedbackFailures.push(kind + ': ' + error.message);
+  } finally {
+    recorded = null;
+    key('Escape');
+  }
+}
+assert.deepStrictEqual(feedbackFailures, [], feedbackFailures.join('\n'));
+console.log('ok  open and escaped feedback has contrasting outlines and fades away');
+
 // 2. full session played with pointer taps
 function playSession(skill, name, useKeys) {
   tap(640, 360);

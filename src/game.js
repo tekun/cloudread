@@ -388,12 +388,12 @@
         text(f.text, f.x, f.y - 40, 30, 'rgba(255,178,31,' + a + ')', 'center', '900', null, 'rgba(0,51,102,' + a + ')');
         text(f.sub, f.x, f.y - 14, 16, 'rgba(255,178,31,' + a + ')', 'center', null, null, 'rgba(0,51,102,' + a + ')');
       } else if (f.type === 'open') {
-        text(f.text, f.tx, f.ty - 40 - u * 20, 26, 'rgba(255,255,255,' + a + ')', 'center');
-        text(f.sub, Math.min(W - 190, Math.max(190, f.tx)), f.ty - 14 - u * 20, 15, 'rgba(255,255,255,' + a + ')', 'center');
+        text(f.text, f.tx, f.ty - 40 - u * 20, 26, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
+        text(f.sub, Math.min(W - 190, Math.max(190, f.tx)), f.ty - 14 - u * 20, 15, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
       } else if (f.type === 'hint') {
         text('WAIT UNTIL IT IS INSIDE THE CLOUD', W / 2, 112, 28, 'rgba(255,255,255,' + a + ')', 'center', '900', null, 'rgba(6,22,52,' + a + ')');
       } else {
-        text(f.text, f.x, f.y - 30 - u * 20, 20, 'rgba(255,255,255,' + a * 0.9 + ')', 'center');
+        text(f.text, f.x, f.y - 30 - u * 20, 20, 'rgba(255,255,255,' + a * 0.9 + ')', 'center', null, null, 'rgba(6,22,52,' + a * 0.9 + ')');
       }
     }
   }

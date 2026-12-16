@@ -207,8 +207,6 @@ characters, maps, names or art from any existing game.
   during review; no person has checked them on a booth screen yet.
 - Found in that session and still open: the cloud shows faint straight edges; the AVG ERROR label
   does not say that it covers hidden hits only.
-- The "too early" and "too late" pop-ups are plain white text and are hard to read over the pale
-  lower sky.
 - The title screen says "85 SECONDS"; the real length depends on the seed (83.8 to 86.4 s over
   seeds 1 to 300).
 - Hosted demo link and demo video.
