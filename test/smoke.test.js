@@ -13,9 +13,9 @@ const ctx = new Proxy({}, {
     if (k in t) return t[k];
     if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
     if (k === 'measureText') return s => ({ width: String(s).length * 10 });
-    if (k === 'fillRect' || k === 'fillText') return (...args) => {
+    if (k === 'fillRect' || k === 'fillText' || k === 'strokeText') return (...args) => {
       drawCalls++;
-      if (recorded) recorded.push({ kind: k, args, color: t.fillStyle });
+      if (recorded) recorded.push({ kind: k, args, color: k === 'strokeText' ? t.strokeStyle : t.fillStyle, lineWidth: t.lineWidth });
     };
     return () => { drawCalls++; };
   },
@@ -78,6 +78,44 @@ checkScreenContrast(['CLOUDREAD', '9 CLOUDS.  85 SECONDS.  CAN YOU SHOOT WHAT YO
 frames(200);
 assert.strictEqual(G.mode, 'attract'); assert.ok(drawCalls > 1000);
 console.log('ok  attract screen loops its demo for 200 s (bot score so far ' + G.game.score + ')');
+
+// Hidden-hit score and detail must stay legible on both the white cloud and dark sky.
+tap(640, 360);
+let hidden;
+frames(10, () => { hidden = S.activeTargets(G.game).find(t => S.isHidden(t, G.game.t)); return !hidden; });
+assert.ok(hidden, 'a scout should enter the cloud');
+const hitPos = S.posAt(hidden, G.game.t);
+tap(hitPos.x, hitPos.y);
+assert.strictEqual(G.game.hits, 1);
+function checkHitFeedback() {
+  recorded = []; frames(1 / 60); const calls = recorded; recorded = null;
+  const labels = ['+' + G.game.score, 'NERVE x'];
+  return labels.map(label => {
+    const index = calls.findIndex(c => c.kind === 'fillText' && String(c.args[0]).startsWith(label));
+    assert.ok(index >= 0, 'missing hit feedback: ' + label);
+    const fill = calls[index], outline = calls[index - 1];
+    assert.ok(outline && outline.kind === 'strokeText', 'missing outline behind ' + label);
+    assert.deepStrictEqual(outline.args, fill.args, 'outline must follow the hit text');
+    assert.ok(outline.lineWidth >= 4, 'outline must be wide enough to remain visible');
+    const fg = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(fill.color);
+    const bg = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(outline.color);
+    assert.ok(fg && bg, 'hit text and outline must have explicit RGBA colors');
+    assert.strictEqual(Number(fg[4]), Number(bg[4]), 'text and outline must fade together');
+    assert.ok(contrast(fg.slice(1, 4).map(Number), bg.slice(1, 4).map(Number)) >= 7,
+      'hit text must contrast with its outline');
+    return Number(fg[4]);
+  });
+}
+const firstAlpha = checkHitFeedback();
+frames(0.5);
+const laterAlpha = checkHitFeedback();
+assert.ok(laterAlpha.every((alpha, i) => alpha > 0 && alpha < firstAlpha[i]), 'hit feedback should fade');
+frames(0.6);
+recorded = []; frames(1 / 60); const afterHit = recorded; recorded = null;
+assert.ok(!afterHit.some(c => c.kind === 'fillText' && c.args[0] === '+' + G.game.score), 'hit feedback should expire');
+key('Escape');
+assert.strictEqual(G.mode, 'attract');
+console.log('ok  hidden-hit feedback has contrasting outlines and fades away');
 
 // 2. full session played with pointer taps
 function playSession(skill, name, useKeys) {

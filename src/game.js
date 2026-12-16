@@ -255,9 +255,14 @@
   }
 
   /* ---------- drawing helpers ---------- */
-  function text(str, x, y, size, color, align, weight, maxW) {
+  function text(str, x, y, size, color, align, weight, maxW, outline) {
     ctx.font = (weight || '800') + ' ' + size + 'px ' + FONT;
     ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
+    if (outline) {
+      ctx.save(); ctx.strokeStyle = outline; ctx.lineWidth = size >= 30 ? 7 : 5; ctx.lineJoin = 'round';
+      if (maxW) ctx.strokeText(str, x, y, maxW); else ctx.strokeText(str, x, y);
+      ctx.restore();
+    }
     ctx.fillStyle = color;
     if (maxW) ctx.fillText(str, x, y, maxW); else ctx.fillText(str, x, y);
   }
@@ -360,8 +365,8 @@
       if (f.type === 'hit') {
         ctx.strokeStyle = 'rgba(255,212,90,' + a + ')'; ctx.lineWidth = 6 * a + 1;
         ctx.beginPath(); ctx.arc(f.tx, f.ty, 14 + u * 70, 0, 6.283); ctx.stroke();
-        text(f.text, f.tx, f.ty - 44 - u * 30, 40, 'rgba(255,224,120,' + a + ')', 'center', '900');
-        text(f.sub, f.tx, f.ty - 12 - u * 30, 17, 'rgba(20,50,100,' + a + ')', 'center');
+        text(f.text, f.tx, f.ty - 44 - u * 30, 40, 'rgba(255,224,120,' + a + ')', 'center', '900', null, 'rgba(6,22,52,' + a + ')');
+        text(f.sub, f.tx, f.ty - 12 - u * 30, 17, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
       } else if (f.type === 'miss') {
         ctx.strokeStyle = 'rgba(235,60,70,' + a + ')'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(f.x, f.y, S.HIT_R * Math.min(1, u * 4), 0, 6.283); ctx.stroke();
