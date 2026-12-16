@@ -22,7 +22,7 @@ const ctx = new Proxy({}, {
   set(t, k, v) { t[k] = v; return true; }
 });
 const canvas = { width: 0, height: 0, style: {}, getContext: () => ctx,
-  getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280, height: 720 }),
+  getBoundingClientRect: () => ({ left: 0, top: 0, width: window.innerWidth, height: window.innerHeight }),
   addEventListener: (n, f) => { listeners.canvas[n] = f; } };
 const mem = {};
 global.window = {
@@ -167,7 +167,30 @@ tap(640, 360);
 frames(120, () => { if (G.mode !== 'play') return false; if (G.game.t > 5 && G.game.shots === 0) tap(700, 400); });
 assert.strictEqual(G.mode, 'name');
 frames(0.1);
-tap(222 + 2 * 64.5 + 20, 410 + 30); tap(222 + 20, 560 + 30); tap(222 + 20, 410 + 30); tap(940, 590);   // C, DELETE, A, SAVE
+function displayedTag() {
+  recorded = []; frames(1 / 60); const calls = recorded; recorded = null;
+  return calls.filter(c => c.kind === 'fillText' && c.args[2] === 355 && c.args[1] >= 500 && c.args[1] <= 780)
+    .map(c => c.args[0]).join('');
+}
+// Test the enlarged corners and the gaps for every letter at a 600px-wide viewport.
+window.innerWidth = 600; window.innerHeight = 400; listeners.window.resize();
+const scale = 600 / 1280, offsetY = (400 - 720 * scale) / 2;
+function smallTap(x, y) { tap(x * scale, offsetY + y * scale); }
+const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+for (let i = 0; i < letters.length; i++) {
+  const x = 222 + (i % 13) * 64.5, y = 410 + Math.floor(i / 13) * 70;
+  for (const [dx, dy] of [[1, 1], [61, 67]]) {
+    smallTap(x + dx, y + dy);
+    assert.strictEqual(displayedTag(), letters[i], 'wrong key at ' + letters[i] + ' corner');
+    key('Backspace');
+  }
+  smallTap(x + 63, y + 34);
+  assert.strictEqual(displayedTag(), '', 'horizontal gap after ' + letters[i] + ' must not select a key');
+  smallTap(x + 31, y + 69);
+  assert.strictEqual(displayedTag(), '', 'vertical gap after ' + letters[i] + ' must not select a key');
+}
+window.innerWidth = 1280; window.innerHeight = 720; listeners.window.resize();
+tap(222 + 2 * 64.5 + 61, 410 + 67); tap(222 + 20, 560 + 30); tap(222 + 61, 410 + 67); tap(940, 590);   // C, DELETE, A, SAVE
 assert.strictEqual(G.mode, 'board');
 assert.ok(B.load(window.localStorage).some(e => e.name === 'A'), 'on-screen keys must type the tag');
 console.log('ok  on-screen keyboard types, deletes and saves');

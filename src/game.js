@@ -489,7 +489,7 @@
     }
     var letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
     for (var k = 0; k < 26; k++) {
-      (function (ch, col, row) { button(ch, 222 + col * 64.5, 410 + row * 70, 58, 60, function () { typeKey(ch); }, { size: 28 }); })(letters[k], k % 13, Math.floor(k / 13));
+      (function (ch, col, row) { button(ch, 222 + col * 64.5, 410 + row * 70, 62, 68, function () { typeKey(ch); }, { size: 28 }); })(letters[k], k % 13, Math.floor(k / 13));
     }
     button('DELETE', 222, 560, 200, 62, function () { typeKey('DEL'); }, { size: 24 });
     button('SAVE SCORE', 838, 560, 220, 62, function () { typeKey('OK'); }, { primary: true, size: 24 });
