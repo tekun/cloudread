@@ -1,0 +1,241 @@
+# CLOUDREAD - AI-powered workflow
+
+CLOUDREAD is a browser mini game for an event booth: the player shoots at a target that is hidden
+inside a cloud at the moment of the shot. Live demo: https://tekun.github.io/cloudread/
+
+This file describes how two AI coding agents and one person built it, and what each check around
+the AI-written code found. It claims only what the code, the tests, the commit history or the
+build notes show; the Evidence section at the end gives the file and line for each point.
+
+## 1. Summary
+
+The prototype (tag `v0.1`) was written with Claude, an AI coding assistant, before any JetBrains
+tool was used. After `v0.1`, thirteen written task briefs were run through Junie, the JetBrains AI
+coding agent, as Junie CLI: one run and one commit per brief, kept only if `npm test` passed.
+
+The interesting part is not that an AI wrote code. It is the checks put around that code, and what
+each one found that the one before it could not:
+
+1. **Automated tests with scripted players.** They found one real leaderboard fault.
+2. **One session in a real browser, played by the AI agent through screenshots.** All tests were
+   passing; it still found six display and usability problems.
+3. **A line-by-line audit of the project's own texts against the code.** It found twelve places
+   where the README or notes said more than the code did, and one test that did not test what its
+   comment said.
+4. **Junie turned those findings into regression tests,** including legibility checks that stage 1
+   had declared impossible without pixels.
+
+No person has played the game yet. This file makes no claim about difficulty, fun or how players
+react.
+
+## 2. Who did what
+
+| Part | Done by |
+|---|---|
+| Rules, drawing, input, sound, storage, both pages, first test files (`v0.1`, `fc90595`) | Claude |
+| Browser playtest (one full session plus follow-up checks), through screenshots | Claude |
+| Audit of README and notes against the code; README corrections; `test/keyboard.test.js` | Claude |
+| `.junie/AGENTS.md` and briefs 1 to 9 (`15fa4a9`), briefs 10 to 13 (`79c4f32`) | Claude |
+| Thirteen task runs, one commit each (`4b761e5` .. `7340f7e`, `5f2f848` .. `44316b9`) | Junie CLI |
+| Review of all thirteen commits; four review-fix commits (`39b1043`, `10256c8`, `89be714`, `678df6d`) and one docs commit (`6cec0f8`), each marked "not Junie" | Claude |
+| Hackathon registration, choice of the JetBrains tool route, approval of texts | Project owner (human) |
+
+No chat transcript or prompt log is stored in the project, so this file does not quote prompts and
+cannot show which ideas came from the owner and which from the assistant. Junie's prompts are the
+brief files themselves, committed before each round ran.
+
+## 3. Design choices that made AI-written code checkable
+
+- **All rules live in one file with no page access.** `src/sim.js` loads both as a browser script
+  and as a Node module, so the tests run the same file the game runs.
+- **Every flight is computed once, when the target is created.** The game only looks positions up
+  afterwards, so a test can ask where a hidden target is at any moment and compare it with a shot.
+- **The scripted player is part of the rules file.** The same function drives the title-screen
+  demo and the players in the tests.
+- **The game exposes a small read-only view of its state** (mode, game, result, effect counts). The
+  smoke test asserts on that view instead of on pixels.
+
+## 4. Check 1: automated tests with scripted players
+
+`npm test` runs a syntax check on the three source files and three test files, with Node only and
+no dependencies. Current output: "10 tests passed", "smoke passed", "keyboard passed".
+
+- Over 300 seeds, every target is visible for at least 0.45 s before the cloud, hidden for 0.8 to
+  2.6 s, and stays between the top and bottom limits.
+- Four scripted players with different timing and aim error play the same sky; each step down in
+  skill must score clearly lower. Median scores: 12861, 7610, 2927, 149.
+- Firing at one point in the cloud ten times a second for a whole session must score below 0.6 of
+  the "average" scripted player. It scores 0.
+- The smoke test loads the unmodified `src/game.js` against a stand-in window, document and canvas,
+  drives it through the registered event listeners, and walks title, play, name entry and board.
+- Forty sessions back to back (72 simulated minutes) must keep effect and particle lists within
+  their caps.
+
+**What it found:** according to the build notes, the leaderboard test caught a real fault: at the
+500-entry cap the best score of an earlier day could be dropped. The current code never drops the
+entry just added and keeps the top scores, and the test asserts the best score survives the cap.
+The faulty version predates the first commit, so the "before" state cannot be shown.
+
+**What it cannot say:** the scripted players read the true hidden position and add random error.
+They show the scoring is ordered correctly, not how hard the game is for a person. The rank
+thresholds were set from those scripted results. The smoke test states in its header that it
+cannot see pixels.
+
+## 5. Check 2: the AI agent plays the game in a browser
+
+On 15 Dec 2026 Claude played one full session in a desktop browser with the mouse (1028 x 693
+window), by taking screenshots and sending clicks, from the title through nine levels to the result
+screen without an error. With every test passing, it still found:
+
+1. The dimmed cloud column lay over the title, the rule lines and the stats row.
+2. The hit pop-up was pale yellow on the white cloud and nearly unreadable.
+3. The cloud showed faint straight edges inside it.
+4. The first shot came while the target was still outside the cloud; the game answered with a miss
+   of 409 px and no hint to wait for the cloud.
+5. "AVG ERROR" covers hidden hits only, and the label did not say so.
+6. In a follow-up check, the leaderboard page's background did not fill a tall window.
+
+A later attempt proved the whole path in the browser: a full session, a tag typed with the
+on-screen keys and the keyboard, and the same score shown on `leaderboard.html`. During it a click
+aimed at T landed on F; the on-screen keys were close together at that window size.
+
+None of these was fixed in stage 1; they were set aside as work for the Junie stage. An agent that
+plays through screenshots is too slow to judge difficulty or feel, and touch on a real device and
+the leaderboard on a physical second monitor are untested.
+
+## 6. Check 3: auditing the project's own texts against the code
+
+While drafting the submission, Claude traced each feature claim to a file and line and listed
+twelve mismatches between the README or notes and the code. Examples:
+
+- The README said the last level contains "everything"; it has five of the seven flight kinds.
+- The README said pairs arrive "at once"; the second target is launched 0.5 s after the first.
+- The smoke test's comment described a "keyboard-only session"; that session aimed with pointer
+  events and only fired with a key, so arrow and WASD aiming had no test.
+- There was no idle timeout during play: a player who fired once and walked away was carried to
+  the end and saved under the default tag.
+
+What was done: the README was rewritten to say what the code does, and `test/keyboard.test.js` was
+added to `npm test`. The game does not expose the aim position, so the test wraps the rules'
+`shoot` function and reads the coordinates the game passes to it. It plays a whole session with
+keys only and lands 27 of 30; the three misses are second targets of a pair that the aim, moving at
+620 px per second, cannot reach in time. That is recorded as a design question for human testing,
+not as a fault. The idle-timeout gap became Junie task 6.
+
+## 7. Stage 2: Junie CLI
+
+Junie CLI 26.12.2 (build 4327.4), in a terminal on Windows.
+
+### 7.1 Setup
+
+- Baseline: `fc90595`, tagged `v0.1`.
+- `15fa4a9` adds `.junie/AGENTS.md` (run `npm test` before and after, Canvas 2D only, no assets,
+  no third-party names, one task per commit) and nine briefs in `.junie/tasks/`, each with a goal,
+  files in scope, acceptance criteria and a required test. They came from checks 2 and 3 and were
+  not edited after Junie ran.
+- Junie CLI was started once per brief, non-interactively, with the brief as the prompt. A wrapper
+  script ran `npm test` after each run and committed only if it passed.
+- Round 1: nine briefs, nine commits, none dropped, no run failed the tests; 408 lines added and 49
+  removed; rule tests went from 7 to 10.
+- Round 2: briefs 10 to 13 written by Claude after review and committed first (`79c4f32`). Four
+  commits, none dropped, no run failed the tests; 260 lines added and 27 removed in `src/game.js`,
+  `test/smoke.test.js` and `README.md`, mostly test code. `src/sim.js` untouched.
+
+### 7.2 Task 1 in detail (commit `4b761e5`)
+
+Junie's log, in order: ran `npm test` (pass); searched for the title and result drawing code;
+**edited the test first**; ran `npm test` (fail); edited `src/game.js` and `README.md`; ran
+`npm test` (pass); ran `git diff --check`; staged the files.
+
+Stage 1 had said the smoke test "cannot see pixels". Junie did not add pixels either: it made the
+fake canvas record every `fillRect` and `fillText` with its colour, found the full-screen dimmer
+drawn before each text, blended it with a pure white cloud as the worst case, and required 7:1
+contrast. On the `v0.1` code the title gives 4.22:1 (reproduced independently). After Junie's
+change (one shared dimmer, alpha 0.86 instead of 0.55 and 0.60) it passes for four title texts and
+six result texts. The diff was accepted unchanged. The brief offered "restyle or hide" the cloud;
+Junie restyled the overlay and left the cloud drawn behind it.
+
+### 7.3 Tasks 2 to 13
+
+| Task | Commit | What Junie changed | Test Junie added | Notes |
+|---|---|---|---|---|
+| 2 Hit pop-up contrast | `16ec435` | Dark outline on hit score and nerve line | Lands a real hidden hit; outline width, 7:1 contrast, fade, expiry | Reuses the task 1 draw-call recorder |
+| 3 Leaderboard page | `d506910` | Full-viewport gradient; "Local storage unavailable" with retry | Runs the page's own script against throwing, then recovered storage | `src/board.js` needed no change |
+| 4 On-screen keys | `0676ec5` | Keys 58 x 60 to 62 x 68 (21% more area) | At 600 px width, two corners of all 26 keys and the gaps | Junie: "Manual browser/touch check not performed." |
+| 5 `Esc` on tag screen | `d3b71c1` | Save, then return to title | Saved as BOB, saved as FAN, nothing saved on `Esc` during play | README not updated; fixed in review |
+| 6 Idle timeout | `f9c560d` | Play returns to title after 20 s without input | Fake clock: 19.9 s stays, 21 s is on title; each input kind resets | Committed by Junie itself; its README sentence contradicted task 5, fixed in review |
+| 7 Palette | `0015964` | Orange and dark blue in place of red and pale yellow | None (brief asked for none) | Junie reports a numeric colour-vision check; no simulator or person has checked it |
+| 8 First-cloud hint | `fc0b227` | `hint` flag; banner "WAIT UNTIL IT IS INSIDE THE CLOUD", once per session | Rule test; smoke test for mouse, touch and keyboard | Junie hinted only for early shots within the hit radius; the finding was a wide miss. Widened in review (`678df6d`) |
+| 9 Replay | `7340f7e` | Best-nerve hit (or largest error) replayed on the results screen | Rule test for the recorded shot; smoke test for the replay | Junie's capture video was committed by the wrapper's `git add -A`; removed in review (`39b1043`) |
+| 10 Open-tag / escape pop-ups | `5f2f848` | Fading dark outline on "too early", "too late", "ESCAPED" | Outline at least 4 px, contrast at least 4.5:1, fade, expiry | Junie: manual browser check not performed |
+| 11 Results header | `1f0954f` | Width limits on the score row; columns respaced | Boxes at least 16 px apart for scores to 999,999 at three window sizes | Junie: manual visual check not performed |
+| 12 Cloud shading | `417002b` | Clip removed; inner puffs kept inside the body and faded at edges | Over 60 s no visible puff crosses the edge, jumps or pops | Junie: manual browser viewing not performed |
+| 13 AVG ERROR wording | `44316b9` | Label AVG HIT ERROR plus a legend line with the 70 px hit radius; statistic unchanged | Wording, radius, rounded average, `-` with no hidden hit | Committed by Junie itself |
+
+In tasks 2, 3, 4, 5, 6, 8 and 9 the logs show the same order: run tests, edit a test, run tests,
+edit the source, run tests. For tasks 3, 4, 8 and 10 to 13 Junie's summary says the new test failed
+before the fix; only the task 1 failure was reproduced independently.
+
+### 7.4 What did not work, and what review changed
+
+- Junie's own `git commit` failed in tasks 1 and 2 (no git identity on the build machine). Junie
+  reported it ("Commit blocked ... changes remain staged") and did not set an identity itself. Once
+  one was set, Junie committed tasks 6 and 13 itself, with its own titles and a `Co-authored-by:
+  Junie` trailer; the wrapper made the other eleven commits.
+- The CLI launcher restarted Junie after it had finished in tasks 1 and 2; the later runs found the
+  work staged, re-ran the tests and changed nothing. From task 3 on each task ran once.
+- The wrapper's `git add -A` is how the task 9 video got into the repository.
+- Review by Claude produced four commits, each marked as not Junie's work: remove the video
+  (`39b1043`), correct the README where tasks 3, 4, 5, 8 and 9 made it untrue (`10256c8`), add the
+  README section about Junie (`89be714`), widen the task 8 hint (`678df6d`). The round-2 commits
+  were reviewed by reading the diffs and running `npm test`; no fix was needed.
+
+### 7.5 Where the two AI stages differed
+
+- Stage 1 tested state (mode, score, counts) and listed legibility as untestable. Junie turned
+  legibility findings into regression tests on recorded draw calls and reused that recorder in
+  tasks 2, 4, 8, 9 and 10 to 13 (see `test/smoke.test.js` in those commits).
+- Junie kept each change small and inside the named files, but did not keep the README in step
+  with behaviour (tasks 5 and 9), and in task 6 wrote a README sentence contradicting task 5
+  (fixed in `10256c8`).
+- Junie followed the letter of brief 8 and missed the case the brief came from; the brief was
+  ambiguous on that point (fixed in `678df6d`).
+
+### 7.6 Status of the six browser findings
+
+| # | Finding | Status | Commit |
+|---|---|---|---|
+| 1 | Dimmed cloud over title and result text | Changed; contrast test | `4b761e5` |
+| 2 | Hit pop-up unreadable on the cloud | Changed; outline and contrast test | `16ec435` |
+| 3 | Straight edges inside the cloud | Changed; geometry and animation test; not seen in a browser | `417002b` |
+| 4 | No hint to wait for the cloud | Changed; rule and smoke tests; widened in review | `fc0b227`, `678df6d` |
+| 5 | AVG ERROR label | Changed; wording test; not seen in a browser | `44316b9` |
+| 6 | Leaderboard background in a tall window | Changed; no automated layout test | `d506910` |
+
+Headless-browser captures at 1280 x 720 were looked at once in review, before round 2; findings 1,
+2 and 4 looked as intended there. No person has played the game or seen these screens on a booth
+display. Not collected: before/after screenshots per task, and a screen recording of Junie at work.
+
+## Evidence
+
+Paths are relative to the repository root, at commit `6cec0f8` or later. "Notes" means the project
+owner's build notes, which are not in this repository.
+
+| Point | Evidence |
+|---|---|
+| Stage 1 before any JetBrains tool | Tag `v0.1` = `fc90595`; `git log --oneline -- .junie` starts at `15fa4a9` |
+| Rules file has no page access, loads in browser and Node | `src/sim.js:1-5` |
+| Flights computed once, then looked up | `src/sim.js:80-101`, `src/sim.js:142-148` |
+| One scripted player for demo and tests | `src/sim.js:245-287` |
+| Read-only state view | `src/game.js:586-590` |
+| 300-seed fairness test (0.45 s, 0.8 to 2.6 s, limits) | `test/sim.test.js:21-39` |
+| Skill ordering, medians, centre-spam scores 0 | `test/sim.test.js:131-143`; `npm test` output |
+| Smoke test drives real `game.js`; cannot see pixels | `test/smoke.test.js:1-3`, `test/smoke.test.js:8-55` |
+| 40 sessions, caps 24 effects / 300 particles | `test/smoke.test.js:436-441`; `src/game.js:194`, `src/game.js:201` |
+| Leaderboard cap keeps the best score | `src/board.js:8`, `src/board.js:37-40`; `test/sim.test.js:154-156`; fault story: notes |
+| Browser session and six findings (15 Dec) | Notes; findings 1 to 6 map to the commits in 7.6 |
+| Keyboard test reads aim via a `shoot` wrapper; 27 of 30; 620 px/s | `test/keyboard.test.js:1-5`, `test/keyboard.test.js:41-42`, `test/keyboard.test.js:131-181`; `src/game.js:228` |
+| Junie version, task order, failures, own notes | Junie CLI terminal logs for all thirteen runs (kept outside the repo: they contain machine paths) |
+| Briefs and agent rules | `.junie/AGENTS.md`, `.junie/tasks/01.md` to `13.md` |
+| Round sizes | `git diff --shortstat 15fa4a9..7340f7e` (8 files incl. the stray video, +408 -49); `git diff --shortstat 79c4f32..44316b9` (3 files, +260 -27) |
+| Commits made by Junie itself | `git log -1 f9c560d`, `git log -1 44316b9` (`Co-authored-by: Junie` trailer) |
