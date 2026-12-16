@@ -319,14 +319,16 @@
       for (var i = 1; i <= 10; i++) {          // trail: makes the flight line readable before it vanishes
         var tt = t - i * 0.035; if (tt < tg.spawnT) break;
         var b = S.posAt(tg, tt);
-        ctx.fillStyle = 'rgba(255,214,120,' + (0.5 - i * 0.045) + ')';
-        ctx.beginPath(); ctx.arc(b.x, b.y, 7 - i * 0.5, 0, 6.283); ctx.fill();
+        var trailAlpha = 0.8 - i * 0.07;
+        ctx.fillStyle = 'rgba(255,178,31,' + trailAlpha + ')';
+        ctx.strokeStyle = 'rgba(0,51,102,' + trailAlpha + ')'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(b.x, b.y, 7 - i * 0.5, 0, 6.283); ctx.fill(); ctx.stroke();
       }
     }
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
     ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-14, -13); ctx.lineTo(-6, 0); ctx.lineTo(-14, 13); ctx.closePath();
     ctx.fillStyle = ghost || '#ffb21f'; ctx.fill();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.strokeStyle = '#003366'; ctx.lineWidth = 2.5; ctx.stroke();
     ctx.restore();
   }
   function drawScouts() {
@@ -359,6 +361,10 @@
     }
     ctx.restore();
   }
+  function strokeMiss(a) {
+    ctx.strokeStyle = 'rgba(0,51,102,' + a + ')'; ctx.lineWidth = 7; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,178,31,' + a + ')'; ctx.lineWidth = 3; ctx.stroke();
+  }
   function drawFx() {
     var i;
     for (i = 0; i < parts.length; i++) {
@@ -375,12 +381,11 @@
         text(f.text, f.tx, f.ty - 44 - u * 30, 40, 'rgba(255,224,120,' + a + ')', 'center', '900', null, 'rgba(6,22,52,' + a + ')');
         text(f.sub, f.tx, f.ty - 12 - u * 30, 17, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
       } else if (f.type === 'miss') {
-        ctx.strokeStyle = 'rgba(235,60,70,' + a + ')'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(f.x, f.y, S.HIT_R * Math.min(1, u * 4), 0, 6.283); ctx.stroke();
-        ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.tx, f.ty); ctx.stroke(); ctx.setLineDash([]);
-        ctx.beginPath(); ctx.moveTo(f.tx - 14, f.ty - 14); ctx.lineTo(f.tx + 14, f.ty + 14); ctx.moveTo(f.tx + 14, f.ty - 14); ctx.lineTo(f.tx - 14, f.ty + 14); ctx.stroke();
-        text(f.text, f.x, f.y - 40, 30, 'rgba(225,45,60,' + a + ')', 'center', '900');
-        text(f.sub, f.x, f.y - 14, 16, 'rgba(150,30,40,' + a + ')', 'center');
+        ctx.beginPath(); ctx.arc(f.x, f.y, S.HIT_R * Math.min(1, u * 4), 0, 6.283); strokeMiss(a);
+        ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.tx, f.ty); strokeMiss(a); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.moveTo(f.tx - 14, f.ty - 14); ctx.lineTo(f.tx + 14, f.ty + 14); ctx.moveTo(f.tx + 14, f.ty - 14); ctx.lineTo(f.tx - 14, f.ty + 14); strokeMiss(a);
+        text(f.text, f.x, f.y - 40, 30, 'rgba(255,178,31,' + a + ')', 'center', '900', null, 'rgba(0,51,102,' + a + ')');
+        text(f.sub, f.x, f.y - 14, 16, 'rgba(255,178,31,' + a + ')', 'center', null, null, 'rgba(0,51,102,' + a + ')');
       } else if (f.type === 'open') {
         text(f.text, f.tx, f.ty - 40 - u * 20, 26, 'rgba(255,255,255,' + a + ')', 'center');
         text(f.sub, Math.min(W - 190, Math.max(190, f.tx)), f.ty - 14 - u * 20, 15, 'rgba(255,255,255,' + a + ')', 'center');
@@ -393,9 +398,10 @@
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = 'rgba(10,40,90,0.35)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(x, y, S.HIT_R, 0, 6.283); ctx.stroke();       // the hit radius, so the tolerance is visible
-    ctx.strokeStyle = '#ff3d5a'; ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7;
     ctx.beginPath(); ctx.moveTo(x - 20, y); ctx.lineTo(x - 6, y); ctx.moveTo(x + 6, y); ctx.lineTo(x + 20, y);
     ctx.moveTo(x, y - 20); ctx.lineTo(x, y - 6); ctx.moveTo(x, y + 6); ctx.lineTo(x, y + 20); ctx.stroke();
+    ctx.strokeStyle = '#003366'; ctx.lineWidth = 3; ctx.stroke();
     // nerve ring: fills while a scout is hidden; the fuller it is, the more the shot is worth
     var act = S.activeTargets(game), depth = -1;
     for (var i = 0; i < act.length; i++) if (S.isHidden(act[i], game.t)) depth = Math.max(depth, S.depthOf(act[i], game.t));
