@@ -28,6 +28,7 @@
   var buttons = [];                          // clickable areas of the current screen, rebuilt every frame
   var keys = {};
   var clock = 0, modeT = 0, acc = 0, lastTs = 0, lastInputTime = 0;
+  var nameStartedAt = 0, attractReadyAt = 0;
   var result = null, nameStr = '', saved = null, runCount = 0, banner = null, replayStart = 0;
   var edge = makeEdges();
 
@@ -74,9 +75,11 @@
   /* ---------- mode changes ---------- */
   function setMode(m) {
     mode = m; modeT = 0; buttons = [];
+    if (m === 'name') nameStartedAt = window.performance.now();
     if (canvas.style) canvas.style.cursor = m === 'play' ? 'none' : 'default';   // menus need a visible pointer
   }
-  function startAttract() {
+  function startAttract(fromPress) {
+    attractReadyAt = fromPress ? window.performance.now() + 500 : 0;
     var run = S.buildRun((Date.now() ^ 0x9e3779b9) >>> 0);
     game = S.createGame(run);
     bot = S.makeBot(run, { depth: 0.55, sigma: 26, seed: (Date.now() & 0xffff) + 1 });
@@ -84,6 +87,7 @@
     setMode('attract');
   }
   function startPlay() {
+    if (window.performance.now() < attractReadyAt) return;
     runCount++;
     game = S.createGame(S.buildRun(seedForRun()));
     bot = null; fx = []; parts = []; acc = 0;
@@ -122,6 +126,7 @@
     return { x: ((e.clientX - r.left) * view.dpr - view.ox) / view.scale, y: ((e.clientY - r.top) * view.dpr - view.oy) / view.scale };
   }
   function press(x, y) {
+    if (mode === 'play' && (x < 0 || x > W || y < 0 || y > H)) return;
     audio();
     for (var i = 0; i < buttons.length; i++) {
       var b = buttons[i];
@@ -129,7 +134,7 @@
     }
     if (mode === 'attract') { startPlay(); return; }
     if (mode === 'play') { fire(x, y); return; }
-    if (mode === 'board' && modeT > 1.2) startAttract();
+    if (mode === 'board' && modeT > 1.2) startAttract(true);
   }
   function fire(x, y) {
     var ev = S.shoot(game, x, y);
@@ -145,11 +150,12 @@
   }
   canvas.addEventListener('pointerdown', function (e) {
     e.preventDefault();
+    if (e.isPrimary === false || e.button > 0) return;
     lastInputTime = window.performance.now();
     var p = toLogical(e); cross.x = p.x; cross.y = p.y;
     press(p.x, p.y);
   });
-  canvas.addEventListener('pointermove', function (e) { lastInputTime = window.performance.now(); var p = toLogical(e); cross.x = p.x; cross.y = p.y; });
+  canvas.addEventListener('pointermove', function (e) { if (e.isPrimary === false) return; lastInputTime = window.performance.now(); var p = toLogical(e); cross.x = p.x; cross.y = p.y; });
   canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   window.addEventListener('keydown', function (e) {
     lastInputTime = window.performance.now();
@@ -157,9 +163,9 @@
     if (k === ' ' || k === 'Enter' || k.indexOf('Arrow') === 0) e.preventDefault();
     if (k === 'Escape') { if (mode === 'name') submitName(); startAttract(); return; }
     if (mode === 'name') {
-      if (k === 'Enter') typeKey('OK');
+      if (k === 'Enter' && !e.repeat && window.performance.now() - nameStartedAt >= 800) typeKey('OK');
       else if (k === 'Backspace') { e.preventDefault(); typeKey('DEL'); }
-      else if (/^[a-zA-Z0-9]$/.test(k)) typeKey(k.toUpperCase());
+      else if (!e.repeat && /^[a-zA-Z0-9]$/.test(k)) typeKey(k.toUpperCase());
       return;
     }
     keys[k.length === 1 ? k.toLowerCase() : k] = true;
@@ -167,7 +173,7 @@
       audio();
       if (mode === 'attract') startPlay();
       else if (mode === 'play') fire(cross.x, cross.y);
-      else if (mode === 'board' && modeT > 1.2) startAttract();
+      else if (mode === 'board' && modeT > 1.2) startAttract(true);
     }
   });
   window.addEventListener('keyup', function (e) { var k = e.key || ''; keys[k.length === 1 ? k.toLowerCase() : k] = false; });
@@ -569,7 +575,7 @@
     var rows = B.top(store, 7, { day: day });
     if (saved && place > 7) rows[6] = saved;
     boardRows(340, 330, 600, rows, saved ? saved.id : null, 40);
-    if (modeT > 1.2) button('NEXT PLAYER', W / 2 - 150, 612, 300, 58, startAttract, { primary: true, size: 26 });
+    if (modeT > 1.2) button('NEXT PLAYER', W / 2 - 150, 612, 300, 58, function () { startAttract(true); }, { primary: true, size: 26 });
     var left = Math.max(0, BOARD_IDLE - modeT);
     ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(340, 682, 600 * (left / BOARD_IDLE), 3);
   }

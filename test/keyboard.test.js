@@ -245,6 +245,7 @@ console.log('ok  keyboard-only session: ' + res.hits + '/' + res.total + ' reads
 // 8. tag by keyboard (letters, a digit, Backspace), Enter saves, Space leaves the board
 for (const ch of 'wasd') key(ch);                    // aim keys are plain letters here
 key('Backspace'); key('7'); key('x'); key('y');      // 5 characters max: the last one is dropped
+frames(1);
 key('Enter');
 assert.strictEqual(G.mode, 'board');
 const all = B.load(window.localStorage);
@@ -255,6 +256,7 @@ assert.strictEqual(G.mode, 'attract');
 console.log('ok  tag typed, corrected and saved by keyboard as WAS7X; Space leaves the board');
 
 // 9. keys typed on the name screen must not leave the aim drifting in the next session
+frames(0.6);
 key(' '); assert.strictEqual(G.mode, 'play');
 move(640, 360); frames(0.3);
 p = aim();
@@ -299,4 +301,57 @@ key('Escape');
 assert.strictEqual(G.mode, 'attract');
 assert.strictEqual(B.load(window.localStorage).length, beforeAbort, 'Escape must abort play without saving');
 console.log('ok  Escape aborts active play without saving');
+
+let inputFailures = 0;
+function inputTest(name, test) {
+  try { test(); console.log('ok  ' + name); }
+  catch (e) { inputFailures++; console.error('not ok  ' + name + ': ' + e.message); }
+  finally { up('d'); up('Enter'); key('Escape'); }
+}
+function heldIntoName(k) {
+  key(' '); assert.strictEqual(G.mode, 'play');
+  let lastInput = now, heldKey = false;
+  frames(120, () => {
+    if (G.mode !== 'play') return false;
+    if (G.game.shots === 0 && S.activeTargets(G.game).length) key(' ');
+    if (!heldKey && G.game.t >= G.game.run.duration - 0.1) { down(k); heldKey = true; }
+    if (now - lastInput >= 10000) { move(640, 360); lastInput = now; }
+  });
+  assert.ok(heldKey); assert.strictEqual(G.mode, 'name');
+}
+inputTest('held D repeats do not type on the name screen', () => {
+  heldIntoName('d');
+  for (let i = 0; i < 5; i++) down('d', true);
+  const count = B.load(window.localStorage).length;
+  key('Escape');
+  const entries = B.load(window.localStorage);
+  assert.strictEqual(entries.length, count + 1);
+  assert.strictEqual(entries[entries.length - 1].name, 'FAN');
+});
+inputTest('held and early Enter cannot save; a later Enter saves once', () => {
+  heldIntoName('Enter');
+  const count = B.load(window.localStorage).length;
+  down('Enter', true); up('Enter'); frames(0.3); key('Enter');
+  assert.strictEqual(G.mode, 'name'); assert.strictEqual(B.load(window.localStorage).length, count);
+  frames(0.7); down('Enter', true); up('Enter');
+  assert.strictEqual(G.mode, 'name'); assert.strictEqual(B.load(window.localStorage).length, count);
+  key('Enter'); assert.strictEqual(G.mode, 'board');
+  assert.strictEqual(B.load(window.localStorage).length, count + 1);
+});
+inputTest('letters and digits do not repeat, but Backspace does', () => {
+  reachName();
+  key('a'); down('a', true); key('7'); down('7', true); down('Backspace', true);
+  key('Escape');
+  const entries = B.load(window.localStorage);
+  assert.strictEqual(entries[entries.length - 1].name, 'A');
+});
+for (const k of [' ', 'Enter']) {
+  inputTest('double ' + (k === ' ' ? 'Space' : 'Enter') + ' stays on title', () => {
+    reachName(); frames(1); key('Enter'); assert.strictEqual(G.mode, 'board');
+    frames(1.3); key(k); assert.strictEqual(G.mode, 'attract');
+    frames(0.15); key(k); assert.strictEqual(G.mode, 'attract');
+    frames(0.45); key(k); assert.strictEqual(G.mode, 'play');
+  });
+}
+assert.strictEqual(inputFailures, 0, 'keyboard input regressions');
 console.log('keyboard passed');

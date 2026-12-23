@@ -307,7 +307,7 @@ assert.ok(typeof lbListeners.storage === 'function', 'leaderboard must listen fo
 const rowsText = () => els.list.children.map(li => li.textContent);
 assert.ok(rowsText().some(t => t.indexOf('TOU') >= 0), 'leaderboard shows saved scores on load');
 // next player: play and save a new score in the game window
-touch(640, 641); frames(0.2); assert.strictEqual(G.mode, 'attract');
+touch(640, 641); frames(0.6); assert.strictEqual(G.mode, 'attract');
 touch(640, 360);
 const g2 = G.game, bot2 = S.makeBot(g2.run, { depth: 0.6, sigma: 15, seed: 8 });
 lastMove = now;

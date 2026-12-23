@@ -354,7 +354,7 @@ function playSession(skill, name, useKeys) {
   }
   assert.strictEqual(res.score, g.score);
   if (name === null) { frames(26); }                      // walk away: saved as FAN by the timeout
-  else { for (const ch of name) key(ch); key('Enter'); }
+  else { for (const ch of name) key(ch); if (name !== 'zoe') frames(1); key('Enter'); }
   assert.strictEqual(G.mode, 'board');
   frames(2);
   return res;
@@ -371,6 +371,7 @@ console.log('ok  played a full session by taps: score ' + r1.score + ', ' + r1.h
 //    Arrow/WASD aiming is covered in keyboard.test.js.
 tap(640, 640);
 assert.strictEqual(G.mode, 'attract');
+frames(0.6);
 key(' ');
 assert.strictEqual(G.mode, 'play'); key('Escape'); assert.strictEqual(G.mode, 'attract');
 console.log('ok  Escape aborts a session back to the attract screen');
@@ -434,7 +435,7 @@ assert.strictEqual(G.mode, 'attract'); assert.strictEqual(B.load(window.localSto
 console.log('ok  abandoned session goes straight back to attract, nothing saved');
 
 // 6. booth endurance: 40 sessions back to back, state must not grow
-for (let i = 0; i < 40; i++) { playSession({ depth: 0.5, sigma: 40, seed: 10 + i }, 'P' + i); tap(640, 640); }
+for (let i = 0; i < 40; i++) { playSession({ depth: 0.5, sigma: 40, seed: 10 + i }, 'P' + i); tap(640, 640); frames(0.6); }
 const c = G.counts;
 assert.ok(c.fx <= 24 && c.parts <= 300, JSON.stringify(c));
 assert.strictEqual(B.load(window.localStorage).length, before + 40);
@@ -510,4 +511,66 @@ for (const score of [18000, 999999]) {
   key('Escape'); assert.strictEqual(G.mode, 'attract');
 }
 console.log('ok  results header boxes stay separated at every viewport and the play HUD stays right-aligned');
+
+// Rejected inputs must not consume a scout or start an unintended next session.
+let inputFailures = 0;
+function inputTest(name, test) {
+  try { test(); console.log('ok  ' + name); }
+  catch (e) { inputFailures++; console.error('not ok  ' + name + ': ' + e.message); }
+  finally { key('Escape'); window.innerWidth = 1280; window.innerHeight = 720; listeners.window.resize(); }
+}
+function activeScout() {
+  tap(640, 360); assert.strictEqual(G.mode, 'play');
+  frames(10, () => S.activeTargets(G.game).length === 0);
+  assert.ok(S.activeTargets(G.game).length);
+}
+function inputBoard() {
+  activeScout(); tap(0, 0); assert.strictEqual(G.game.shots, 1);
+  let lastMove = now;
+  frames(120, () => {
+    if (G.mode !== 'play') return false;
+    if (now - lastMove >= 10000) { listeners.canvas.pointermove(ev(640, 360)); lastMove = now; }
+  });
+  assert.strictEqual(G.mode, 'name'); frames(0.1); tap(940, 590);
+  assert.strictEqual(G.mode, 'board'); frames(1.3);
+}
+for (const [label, extra] of [['second pointer', { isPrimary: false }], ['right click', { button: 2 }]]) {
+  inputTest(label + ' does not shoot', () => {
+    activeScout();
+    listeners.canvas.pointerdown({ ...ev(640, 360), ...extra });
+    assert.strictEqual(G.game.shots, 0);
+    listeners.canvas.pointerdown({ ...ev(640, 360), isPrimary: true, button: 0 });
+    assert.strictEqual(G.game.shots, 1);
+  });
+}
+for (const [label, y] of [['upper', 20], ['lower', 740]]) {
+  inputTest(label + ' letterbox is not a shot, but the field edge is', () => {
+    window.innerWidth = 1024; window.innerHeight = 768; listeners.window.resize();
+    tap(512, y); assert.strictEqual(G.mode, 'play', 'a title tap in a bar starts play');
+    frames(10, () => S.activeTargets(G.game).length === 0);
+    tap(512, y); assert.strictEqual(G.game.shots, 0);
+    tap(0, 96); assert.strictEqual(G.game.shots, 1, 'logical (0, 0) counts');
+  });
+}
+inputTest('secondary pointer movement does not move the aim', () => {
+  activeScout(); listeners.canvas.pointermove(ev(200, 200));
+  listeners.canvas.pointermove({ ...ev(800, 500), isPrimary: false });
+  const shoot = S.shoot; let position;
+  S.shoot = function (g, x, y) { position = [x, y]; return shoot(g, x, y); };
+  try { key(' '); } finally { S.shoot = shoot; }
+  assert.deepStrictEqual(position, [200, 200]);
+});
+inputTest('double tap on NEXT PLAYER stays on title, then a later tap starts', () => {
+  inputBoard(); tap(640, 640); assert.strictEqual(G.mode, 'attract');
+  frames(0.15); tap(640, 640); assert.strictEqual(G.mode, 'attract');
+  frames(0.45); tap(640, 640); assert.strictEqual(G.mode, 'play');
+});
+inputTest('Escape from the board allows an immediate title tap', () => {
+  inputBoard(); key('Escape'); tap(640, 360); assert.strictEqual(G.mode, 'play');
+});
+inputTest('board timeout allows an immediate title tap', () => {
+  inputBoard(); frames(18); assert.strictEqual(G.mode, 'attract');
+  tap(640, 360); assert.strictEqual(G.mode, 'play');
+});
+assert.strictEqual(inputFailures, 0, 'pointer input regressions');
 console.log('smoke passed');

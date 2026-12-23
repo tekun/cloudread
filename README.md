@@ -72,6 +72,9 @@ On Cloud Nine (10000).
 
 ## Running it at a booth
 
+- **Deliberate presses**: secondary pointers, non-primary mouse buttons and taps in the black bars
+  do not fire; held keys and double taps are guarded at screen transitions. A palm that lands before
+  a finger is itself the primary pointer and still counts.
 - **Attract screen**: when nobody plays, a scripted player demonstrates the game behind the title,
   the rules and today's top 5.
 - **Clean reset**: the results screen asks for a tag of up to 5 characters. The on-screen keys are
