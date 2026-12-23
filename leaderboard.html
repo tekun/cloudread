@@ -16,7 +16,8 @@
   li:nth-child(odd) { background: rgba(255,255,255,0.08); }
   /* new score: marked by a bright frame on a dark row, not by a light fill (gold and pale blue text
      fell below 3:1 on the old light-blue fill in protanopia/tritanopia simulation) */
-  li.new { background: rgba(4,16,40,0.9); box-shadow: inset 0 0 0 0.45vh #19a0ff; animation: pop 1.2s ease-out; }
+  li.new { background: rgba(4,16,40,0.9); box-shadow: inset 0 0 0 0.45vh #19a0ff; }
+  li.pop { animation: pop 1.2s ease-out; }
   .pos { width: 9vw; color: #8fd0ff; } .name { flex: 1; } .rank { font-size: 2.2vh; color: #8fd0ff; margin-right: 3vw; }
   .score { color: #ffd45a; font-weight: 900; }
   .empty { font-size: 3.5vh; color: #8fd0ff; padding: 4vh 0; }
@@ -45,19 +46,24 @@
   var B = window.CloudBoard, store;
   var params = new URLSearchParams(location.search);
   var seen = null;                       // ids already on screen, so a new score can be highlighted
+  var highlights = Object.create(null), expiryTimer = null;
   function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; e.textContent = txt; return e; }
   function render() {
     var list = document.getElementById('list');
     list.textContent = '';
+    if (expiryTimer !== null) { clearTimeout(expiryTimer); expiryTimer = null; }
     try { store = window.localStorage; store.getItem(B.KEY); } catch (e) {
-      store = null; seen = null;
+      store = null; seen = null; highlights = Object.create(null);
       list.appendChild(el('li', 'empty', 'Local storage unavailable'));
       document.getElementById('best').textContent = '';
       return;
     }
-    var rows = B.top(store, 10, { day: B.dayKey() });
+    var rows = B.top(store, 10, { day: B.dayKey() }), now = Date.now(), nextExpiry = Infinity;
+    Object.keys(highlights).forEach(function (id) { if (highlights[id] <= now) delete highlights[id]; });
     rows.forEach(function (e, i) {
-      var li = el('li', seen && !seen[e.id] ? 'new' : '', '');
+      var first = seen && !seen[e.id] && !highlights[e.id];
+      if (first) highlights[e.id] = now + 8000;
+      var li = el('li', highlights[e.id] ? 'new' + (first ? ' pop' : '') : '', '');
       li.appendChild(el('span', 'pos', (i + 1) + '.'));
       li.appendChild(el('span', 'name', e.name));          // textContent only: names are never parsed as HTML
       li.appendChild(el('span', 'rank', e.rank));
@@ -65,7 +71,9 @@
       list.appendChild(li);
     });
     if (!rows.length) list.appendChild(el('li', 'empty', 'No scores yet today. Step up.'));
-    seen = {}; rows.forEach(function (e) { seen[e.id] = true; });
+    seen = Object.create(null); rows.forEach(function (e) { seen[e.id] = true; });
+    Object.keys(highlights).forEach(function (id) { nextExpiry = Math.min(nextExpiry, highlights[id]); });
+    if (nextExpiry !== Infinity) expiryTimer = setTimeout(render, nextExpiry - now);
     var all = B.top(store, 1)[0];
     document.getElementById('best').textContent = all ? 'All-time best: ' + all.name + ' ' + all.score + ' (' + all.day + ')' : '';
   }
@@ -80,7 +88,7 @@
       a.download = 'cloudread-scores-' + B.dayKey() + '.csv'; a.click();
     };
     document.getElementById('clear').onclick = function () {
-      if (confirm('Delete every saved score on this machine?')) { B.clear(store); seen = null; render(); }
+      if (confirm('Delete every saved score on this machine?')) { B.clear(store); seen = null; highlights = Object.create(null); render(); }
     };
   }
   render();

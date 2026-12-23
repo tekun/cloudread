@@ -302,7 +302,7 @@ let polls = 0;
 const lbWindow = { CloudBoard: B, localStorage: storage, addEventListener: (n, f) => { lbListeners[n] = f; } };
 const lbScript = lbHtml.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
 vm.runInNewContext(lbScript, { window: lbWindow, document: { getElementById: id => els[id], createElement: element },
-  location: { search: '' }, URLSearchParams, setInterval: () => { polls++; } });
+  location: { search: '' }, URLSearchParams, setInterval: () => { polls++; }, setTimeout: () => 1, clearTimeout: () => {} });
 assert.ok(typeof lbListeners.storage === 'function', 'leaderboard must listen for the storage event');
 const rowsText = () => els.list.children.map(li => li.textContent);
 assert.ok(rowsText().some(t => t.indexOf('TOU') >= 0), 'leaderboard shows saved scores on load');
@@ -324,6 +324,102 @@ assert.strictEqual(G.mode, 'board');
 lbListeners.storage({ key: B.KEY });
 const monRow = els.list.children.find(li => li.textContent.indexOf('MON') >= 0);
 assert.ok(monRow, 'second screen must show the new score after the storage event, without reload');
-assert.strictEqual(monRow.className, 'new', 'the new score is highlighted');
+assert.ok(monRow.className.split(' ').includes('new'), 'the new score is highlighted');
 assert.strictEqual(polls, 1, 'only the one safety poll was registered; it never ran');
 console.log('ok  second monitor: score saved in the game appears on leaderboard.html via the storage event (no reload, no poll)');
+
+// Run each highlight scenario in a fresh second-screen VM with its own clock and timers.
+function leaderboard(search = '') {
+  const nodes = { list: element('ol'), best: element('span'), admin: element('span'), csv: element('button'), clear: element('button') };
+  const events = {}, timers = new Map();
+  let time = Date.now(), nextTimer = 1, channel;
+  class ClockDate extends Date { static now() { return time; } }
+  class Channel { constructor() { channel = this; } }
+  function schedule(fn, delay, repeat) {
+    const id = nextTimer++;
+    timers.set(id, { fn, at: time + delay, repeat });
+    return id;
+  }
+  const win = { CloudBoard: B, localStorage: storage, BroadcastChannel: Channel, addEventListener: (n, f) => { events[n] = f; } };
+  vm.runInNewContext(lbScript, { window: win, document: { getElementById: id => nodes[id], createElement: element },
+    location: { search }, URLSearchParams, BroadcastChannel: Channel, Date: ClockDate,
+    setInterval: (fn, delay) => schedule(fn, delay, delay), setTimeout: (fn, delay) => schedule(fn, delay, 0),
+    clearInterval: id => timers.delete(id), clearTimeout: id => timers.delete(id), confirm: () => true });
+  return {
+    nodes,
+    storage: () => events.storage({ key: B.KEY }),
+    broadcast: () => channel.onmessage({}),
+    advance(ms) {
+      const end = time + ms;
+      while (true) {
+        let nextId, next;
+        for (const [id, timer] of timers) if (timer.at <= end && (!next || timer.at < next.at)) { nextId = id; next = timer; }
+        if (!next) break;
+        time = next.at;
+        if (next.repeat) next.at += next.repeat; else timers.delete(nextId);
+        next.fn();
+      }
+      time = end;
+    },
+    row: name => nodes.list.children.find(li => li.children.some(c => c.className === 'name' && c.textContent === name))
+  };
+}
+const hasClass = (row, cls) => !!row && row.className.split(' ').includes(cls);
+const addScore = name => B.add(storage, { name, score: 1000000, rank: 'TEST' });
+let highlightFailures = 0;
+function highlightTest(name, test) {
+  try { test(); console.log('ok  ' + name); }
+  catch (e) { highlightFailures++; console.error('not ok  ' + name + ': ' + e.message); }
+}
+highlightTest('initial leaderboard has no highlighted rows', () => {
+  const lb = leaderboard();
+  assert.ok(lb.nodes.list.children.length > 0);
+  assert.ok(lb.nodes.list.children.every(row => !hasClass(row, 'new') && !hasClass(row, 'pop')));
+});
+highlightTest('storage and broadcast both retain the new-score highlight', () => {
+  const lb = leaderboard();
+  addScore('DUAL'); lb.storage();
+  assert.ok(hasClass(lb.row('DUAL'), 'new'), 'highlight after storage event');
+  lb.broadcast();
+  assert.ok(hasClass(lb.row('DUAL'), 'new'), 'highlight after broadcast event');
+});
+highlightTest('highlight survives repeated renders for 7 seconds and expires without a reload', () => {
+  const lb = leaderboard();
+  addScore('TIMER'); lb.storage();
+  lb.advance(3000); lb.storage(); lb.advance(3000); lb.broadcast(); lb.advance(1000);
+  assert.ok(hasClass(lb.row('TIMER'), 'new'), 'highlight after 7 seconds and repeated renders');
+  lb.advance(2000);
+  assert.ok(!hasClass(lb.row('TIMER'), 'new'), 'highlight expired by 9 seconds without another event');
+});
+highlightTest('only the first render animates a new score', () => {
+  assert.match(css('li.pop'), /animation:\s*pop\b/);
+  assert.doesNotMatch(css('li.new'), /animation\s*:/);
+  const lb = leaderboard();
+  addScore('POP'); lb.storage();
+  assert.ok(hasClass(lb.row('POP'), 'pop'), 'first render animates');
+  lb.broadcast();
+  assert.ok(!hasClass(lb.row('POP'), 'pop'), 'second render does not animate');
+  lb.advance(3000);
+  assert.ok(!hasClass(lb.row('POP'), 'pop'), 'poll does not animate');
+});
+highlightTest('two scores expire independently, 3 seconds apart', () => {
+  const lb = leaderboard();
+  addScore('FIRST'); lb.storage(); lb.advance(3000);
+  addScore('LATER'); lb.storage(); lb.advance(4999);
+  assert.ok(hasClass(lb.row('FIRST'), 'new') && hasClass(lb.row('LATER'), 'new'), 'both highlighted before first expiry');
+  lb.advance(1);
+  assert.ok(!hasClass(lb.row('FIRST'), 'new') && hasClass(lb.row('LATER'), 'new'), 'first expires at 8 seconds');
+  lb.advance(2999);
+  assert.ok(hasClass(lb.row('LATER'), 'new'), 'second still highlighted before its expiry');
+  lb.advance(1);
+  assert.ok(!hasClass(lb.row('LATER'), 'new'), 'second expires at 11 seconds');
+});
+highlightTest('admin can clear scores while highlights are active', () => {
+  const lb = leaderboard('?admin=1');
+  addScore('CLEAR'); lb.storage();
+  assert.strictEqual(lb.nodes.admin.hidden, false);
+  lb.nodes.clear.onclick();
+  assert.strictEqual(B.load(storage).length, 0);
+  assert.ok(!lb.row('CLEAR'));
+});
+assert.strictEqual(highlightFailures, 0, 'leaderboard highlight scenarios failed');
