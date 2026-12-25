@@ -3,7 +3,7 @@
 CLOUDREAD is a browser mini game for an event booth: the player shoots at a target that is hidden
 inside a cloud at the moment of the shot. Live demo: https://tekun.github.io/cloudread/
 
-This file describes how two AI coding agents and one person built it, and what each check around
+This file describes how two AI coding agents, a third AI model that drafted task briefs, and one person built it, and what each check around
 the AI-written code found. It claims only what the code, the tests, the commit history or the
 build notes show; the Evidence section at the end gives the file and line for each point.
 
@@ -11,12 +11,15 @@ build notes show; the Evidence section at the end gives the file and line for ea
 
 **Junie's role, plainly.** Junie did not write the core game. The v0.1 prototype (tag `v0.1`:
 rules, drawing, input, sound, leaderboard, both pages, first tests) was written first with Claude,
-another AI coding agent, before any JetBrains tool was used. After that tag, 13 follow-up tasks were
+another AI coding agent, before any JetBrains tool was used. After that tag, 20 follow-up tasks were
 done with Junie, the JetBrains AI coding agent, run as Junie CLI, each on the same loop:
 **brief -> run -> `npm test` -> commit.** The brief was committed to `.junie/tasks/` before the run;
-Junie ran once, non-interactively; the full suite ran afterwards; the change became one commit only
-if it passed. 13 runs, 13 commits, none dropped; net 668 lines added and 76 removed; 12 of the 13
-tasks added automated checks.
+Junie CLI was started once with it, non-interactively; the change became one commit only if the full
+suite passed. That held for tasks 1 to 13. Task 14 was stopped by the machine's low-memory guard; its
+test failed 29 of 30 in review, and Claude fixed the test plan and made the commit. Its brief was
+committed after the run, just before the result. The six tasks of round 4
+(20, 21, 23, 24, 17A, 15) passed the suite and were reviewed. The 20 commits add 1,489 lines and
+remove 148, mostly test code: 225 of the added lines are game code.
 
 The interesting part is not that an AI wrote code. It is the checks put around that code, and what
 each one found that the one before it could not:
@@ -30,7 +33,7 @@ each one found that the one before it could not:
 4. **Junie turned those findings into regression tests,** including legibility checks that stage 1
    had declared impossible without pixels.
 
-No person has played the game yet. This file makes no claim about difficulty, fun or how players
+No real playtest has been done yet; the owner once tapped through a session on a phone. This file makes no claim about difficulty, fun or how players
 react.
 
 ## 2. Who did what
@@ -40,14 +43,16 @@ react.
 | Rules, drawing, input, sound, storage, both pages, first test files (`v0.1`, `fc90595`) | Claude |
 | Browser playtest (one full session plus follow-up checks), through screenshots | Claude |
 | Audit of README and notes against the code; README corrections; `test/keyboard.test.js` | Claude |
-| `.junie/AGENTS.md` and briefs 1 to 9 (`15fa4a9`), briefs 10 to 13 (`79c4f32`) | Claude |
-| Thirteen task runs, one commit each (`4b761e5` .. `7340f7e`, `5f2f848` .. `44316b9`) | Junie CLI |
-| Review of all thirteen commits; four review-fix commits (`39b1043`, `10256c8`, `89be714`, `678df6d`) and one docs commit (`6cec0f8`), each marked "not Junie" | Claude |
+| Briefs 1 to 9 (`15fa4a9`) | Drafted by Gemini, checked by Claude and committed almost word for word |
+| `.junie/AGENTS.md` (`15fa4a9`), briefs 10 to 13 (`79c4f32`), brief 14 (`ca53817`), round 4 briefs (`3361f1c`, `b40b488`) | Claude |
+| Twenty task runs, one commit each (`4b761e5` .. `7340f7e`, `5f2f848` .. `44316b9`, `9329011`, `c3f88bb`, `d0e2b8d`, `c5f24f4` .. `6644f0a`) | Junie CLI; task 14 was finished and committed by Claude |
+| Review of all twenty task commits; four review-fix commits (`39b1043`, `10256c8`, `89be714`, `678df6d`) and one docs commit (`6cec0f8`), each marked "not Junie" | Claude |
 | Hackathon registration, choice of the JetBrains tool route, approval of texts | Project owner (human) |
 
 No chat transcript or prompt log is stored in the project, so this file does not quote prompts and
 cannot show which ideas came from the owner and which from the assistant. Junie's prompts are the
-brief files themselves, committed before each round ran.
+brief files themselves. Briefs 1 to 13 were committed before their round ran; brief 14 was committed
+after its run, together with the result. The round 4 briefs were committed before their runs.
 
 ## 3. Design choices that made AI-written code checkable
 
@@ -62,8 +67,9 @@ brief files themselves, committed before each round ran.
 
 ## 4. Check 1: automated tests with scripted players
 
-`npm test` runs a syntax check on the three source files and three test files, with Node only and
-no dependencies. Current output: "10 tests passed", "smoke passed", "keyboard passed".
+`npm test` runs a syntax check on the three source files and four test files, with Node only and
+no dependencies. Current output: "10 tests passed", "smoke passed", "keyboard passed", then the
+device checks: 88 `ok` lines in all.
 
 - Over 300 seeds, every target is visible for at least 0.45 s before the cloud, hidden for 0.8 to
   2.6 s, and stays between the top and bottom limits.
@@ -73,7 +79,7 @@ no dependencies. Current output: "10 tests passed", "smoke passed", "keyboard pa
   the "average" scripted player. It scores 0.
 - The smoke test loads the unmodified `src/game.js` against a stand-in window, document and canvas,
   drives it through the registered event listeners, and walks title, play, name entry and board.
-- Forty sessions back to back (72 simulated minutes) must keep effect and particle lists within
+- Forty sessions back to back on a simulated clock must keep effect and particle lists within
   their caps.
 
 **What it found:** according to the build notes, the leaderboard test caught a real fault: at the
@@ -137,15 +143,21 @@ Junie CLI 26.12.2 (build 4327.4), in a terminal on Windows.
 - Baseline: `fc90595`, tagged `v0.1`.
 - `15fa4a9` adds `.junie/AGENTS.md` (run `npm test` before and after, Canvas 2D only, no assets,
   no third-party names, one task per commit) and nine briefs in `.junie/tasks/`, each with a goal,
-  files in scope, acceptance criteria and a required test. They came from checks 2 and 3 and were
-  not edited after Junie ran.
-- Junie CLI was started once per brief, non-interactively, with the brief as the prompt. A wrapper
+  files in scope, acceptance criteria and, except in briefs 2 and 7, a required test. Gemini drafted them from
+  the findings of checks 2 and 3 and its own critique of the entry. They were not edited after Junie ran.
+- Junie CLI ran non-interactively with the brief as the prompt, once per brief except tasks 1 (two runs) and 2 (five runs; see 7.4). A wrapper
   script ran `npm test` after each run and committed only if it passed.
 - Round 1: nine briefs, nine commits, none dropped, no run failed the tests; 408 lines added and 49
   removed; rule tests went from 7 to 10.
 - Round 2: briefs 10 to 13 written by Claude after review and committed first (`79c4f32`). Four
   commits, none dropped, no run failed the tests; 260 lines added and 27 removed in `src/game.js`,
   `test/smoke.test.js` and `README.md`, mostly test code. `src/sim.js` untouched.
+- Round 3: brief 14, written before the run but committed after it (`ca53817`, seconds before the
+  result `9329011`; Junie's log shows the brief as an untracked file). One commit, 72 lines added and 9 removed, in tests
+  and README only; the run was stopped and finished in review (see 7.3).
+- Round 4: six briefs, written by Claude and committed before each run. Six commits, 735 lines added
+  and 49 removed, 106 of the added lines game code. Two early starts of task 23 were stopped by low
+  memory on the machine and their partial work was discarded.
 
 ### 7.2 Task 1 in detail (commit `4b761e5`)
 
@@ -161,11 +173,11 @@ change (one shared dimmer, alpha 0.86 instead of 0.55 and 0.60) it passes for fo
 six result texts. The diff was accepted unchanged. The brief offered "restyle or hide" the cloud;
 Junie restyled the overlay and left the cloud drawn behind it.
 
-### 7.3 Tasks 2 to 13
+### 7.3 Tasks 2 to 24
 
 | Task | Commit | What Junie changed | Test Junie added | Notes |
 |---|---|---|---|---|
-| 2 Hit pop-up contrast | `16ec435` | Dark outline on hit score and nerve line | Lands a real hidden hit; outline width, 7:1 contrast, fade, expiry | Reuses the task 1 draw-call recorder |
+| 2 Hit pop-up contrast | `16ec435` | Dark outline on hit score and nerve line | Lands a real hidden hit; outline width, 7:1 contrast, fade, expiry | The brief asked for no test; reuses the task 1 draw-call recorder |
 | 3 Leaderboard page | `d506910` | Full-viewport gradient; "Local storage unavailable" with retry | Runs the page's own script against throwing, then recovered storage | `src/board.js` needed no change |
 | 4 On-screen keys | `0676ec5` | Keys 58 x 60 to 62 x 68 (21% more area) | At 600 px width, two corners of all 26 keys and the gaps | Junie: "Manual browser/touch check not performed." |
 | 5 `Esc` on tag screen | `d3b71c1` | Save, then return to title | Saved as BOB, saved as FAN, nothing saved on `Esc` during play | README not updated; fixed in review |
@@ -178,6 +190,12 @@ Junie restyled the overlay and left the cloud drawn behind it.
 | 12 Cloud shading | `417002b` | Clip removed; inner puffs kept inside the body and faded at edges | Over 60 s no visible puff crosses the edge, jumps or pops | Junie: manual browser viewing not performed |
 | 13 AVG ERROR wording | `44316b9` | Label AVG HIT ERROR plus a legend line with the 70 px hit radius; statistic unchanged | Wording, radius, rounded average, `-` with no hidden hit | Committed by Junie itself |
 | 14 Keyboard reachability | `9329011` | Tests and README only; keyboard speed unchanged | Aim speed measured from `game.js`; all 1212 pairs reachable on 202 seeds; check fails at 150 px/s; keyboard-only session 30/30 | Run stopped by the machine's low-memory guard during its final `npm test`; that run failed 29/30 (a shot planned a frame before exit), fixed and committed in review |
+| 20 New score on the second screen | `c3f88bb` | A new score stays highlighted for 8 s, however often `leaderboard.html` redraws | Fake clock: highlighted at 7 s, gone at 9 s, two scores expire separately, first load highlights nothing | Claude also checked it in desktop Edge |
+| 21 Deliberate presses | `d0e2b8d` | Second fingers, extra mouse buttons, taps in the black bars, held keys and double taps no longer count | Smoke, keyboard and device tests for each case | A palm that lands before the finger still counts |
+| 23 Upright phone | `c5f24f4` | Hint to turn the phone, title screen only | Device test at four window sizes; hidden in play | Claude looked at it in headless Edge at 390 x 844 and 844 x 390 |
+| 24 Hasty click | `8a1bc16` | A wide shot in the first 0.4 s does not spend a new scout | Rule tests in both directions; an existing smoke shot was moved later, as the brief allowed | Scripted medians unchanged |
+| 17A Real place | `fb429d8` | Row number below seventh place; points missing to pass the next place | Places 1 to 7, 15 and a tie | Claude looked at the board screen after a full session in headless Edge |
+| 15 Title screen | `6644f0a` | Demo at full brightness, outline of the hidden scout in the demo only, two text bands | Contrast, bands, captions, outline position; nothing of it in play | Committed by Junie itself |
 
 In tasks 2, 3, 4, 5, 6, 8 and 9 the logs show the same order: run tests, edit a test, run tests,
 edit the source, run tests. For tasks 3, 4, 8 and 10 to 13 Junie's summary says the new test failed
@@ -187,8 +205,8 @@ before the fix; only the task 1 failure was reproduced independently.
 
 - Junie's own `git commit` failed in tasks 1 and 2 (no git identity on the build machine). Junie
   reported it ("Commit blocked ... changes remain staged") and did not set an identity itself. Once
-  one was set, Junie committed tasks 6 and 13 itself, with its own titles and a `Co-authored-by:
-  Junie` trailer; the wrapper made the other eleven commits.
+  one was set, Junie committed tasks 6, 13 and 15 itself, with its own titles and a `Co-authored-by:
+  Junie` trailer; the other commits were made outside Junie, by the wrapper or in review.
 - The CLI launcher restarted Junie after it had finished in tasks 1 and 2; the later runs found the
   work staged, re-ran the tests and changed nothing. From task 3 on each task ran once.
 - The wrapper's `git add -A` is how the task 9 video got into the repository.
@@ -202,7 +220,8 @@ before the fix; only the task 1 failure was reproduced independently.
 - Stage 1 tested state (mode, score, counts) and listed legibility as untestable. Junie turned
   legibility findings into regression tests on recorded draw calls and reused that recorder in
   tasks 2, 4, 8, 9 and 10 to 13 (see `test/smoke.test.js` in those commits).
-- Junie kept each change small and inside the named files, but did not keep the README in step
+- Junie kept each change small and its game code inside the named files. In tasks 1, 2 and 6 it also
+  updated the README, which those briefs did not list. It did not keep the README in step
   with behaviour (tasks 5 and 9), and in task 6 wrote a README sentence contradicting task 5
   (fixed in `10256c8`).
 - Junie followed the letter of brief 8 and missed the case the brief came from; the brief was
@@ -223,7 +242,7 @@ Headless-browser captures at 1280 x 720 were looked at once in review, before ro
 2 and 4 looked as intended there. On 16 Dec, after round 2, three headless-browser screenshots of
 the live build (Edge, 1280 x 720: title, play, results) showed the title readable over the dimmer,
 the cloud without straight edges, the outlined ESCAPED pop-up and the AVG HIT ERROR label with its
-hit-radius legend. These captures are kept outside the repository. No person has played the game or seen these screens on a booth
+hit-radius legend. These captures are kept outside the repository. No visitor has played the game or seen these screens on a booth
 display. Not collected: before/after screenshots per task, and a screen recording of Junie at work.
 
 ### 7.7 Device checks without a person (17 Dec, Claude, not Junie)
@@ -234,8 +253,8 @@ and second monitor never tried. What could be checked by machine was checked; th
 | Check | How | Result |
 |---|---|---|
 | Colour vision | Headless Edge screenshots (play with a visible scout, crosshair over the cloud, a miss marker and pop-up; results; `leaderboard.html`), simulated with Machado 2009 at full severity for protanopia, deuteranopia, tritanopia; CIEDE2000 and WCAG contrast per pair (`tools/cvd_check.py`) | Before: in the mid-blue band of the sky (about y 250 to 480) neither the orange fill nor the navy outline of the scout reached 3:1, also in normal vision (worst 2.40, protanopia); the same for the miss marker and MISS label; the nerve multiplier (#c26a00) was 2.13:1 on the cloud (deuteranopia); on `leaderboard.html` the new-score row (2.69:1) and the striped rows near the bottom fell below 3:1. Fix, edges before colours: a thin white halo under the scout, miss marker, MISS label and nerve ring/multiplier; the new-score row marked by a bright frame on a dark row; the page gradient ends darker. After: every pair passes in all four visions. The miss marker and the scout share their colours on purpose (the marker shows where that scout was); they differ by shape (hollow X and ring vs filled arrow), which a test now guards |
-| Touch | `Emulation.setTouchEmulationEnabled` + `Input.dispatchTouchEvent` at 1280 x 720 and 1024 x 768 (`tools/device-check.js`): start, three shots, tag by on-screen keys, save, next player | No bug found: one pointerdown per tap, no dblclick, tag saved exactly (QAZ), the NEXT PLAYER tap does not also start a game, no `:hover` rules exist. Smallest target side 46.4 CSS px (NEXT PLAYER height at 1024 x 768; letter keys 49.6 x 54.4) |
-| Second monitor | `index.html` and `leaderboard.html` in two tabs of one browser, BroadcastChannel removed from the board tab | The board showed the new score within 10 ms of the SAVE click, through the storage event, without reload (the 3 s poll was not needed) |
+| Touch | `Emulation.setTouchEmulationEnabled` + `Input.dispatchTouchEvent` at 1280 x 720 and 1024 x 768 (`tools/device-check.js`): start, three shots, tag by on-screen keys, save, next player | No bug found with single taps: one pointerdown per tap, no dblclick, tag saved exactly (QAZ), one NEXT PLAYER tap does not also start a game (a double tap does: known bug, found later by reading the code), no `:hover` rules exist. Smallest target side 46.4 CSS px (NEXT PLAYER height at 1024 x 768; letter keys 49.6 x 54.4) |
+| Second monitor | `index.html` and `leaderboard.html` in two tabs of one browser, BroadcastChannel removed from the board tab | The board showed the new score within 10 ms of the SAVE click, through the storage event, without reload (the 3 s poll was not needed). Not seen in this check: with BroadcastChannel on, the new-score highlight is lost at the second redraw (known bug, found later by reading the code) |
 
 `test/devices.test.js` (in `npm test`) repeats all three without a browser, on the colours `game.js`
 really draws, and fails if the halo is removed. Still needs a person or real hardware: people with
@@ -262,7 +281,7 @@ owner's build notes, which are not in this repository.
 | Leaderboard cap keeps the best score | `src/board.js:8`, `src/board.js:37-40`; `test/sim.test.js:154-156`; fault story: notes |
 | Browser session and six findings (15 Dec) | Notes; findings 1 to 6 map to the commits in 7.6 |
 | Keyboard test reads aim via a `shoot` wrapper; all pairs reachable, 30 of 30; 620 px/s | `test/keyboard.test.js:1-5`, `test/keyboard.test.js:41-42`, `test/keyboard.test.js:131-243`; `src/game.js:228` |
-| Junie version, task order, failures, own notes | Junie CLI terminal logs for all fourteen runs (kept outside the repo: they contain machine paths) |
-| Briefs and agent rules | `.junie/AGENTS.md`, `.junie/tasks/01.md` to `14.md` |
+| Junie version, task order, failures, own notes | Junie CLI terminal logs for all twenty runs (kept outside the repo: they contain machine paths) |
+| Briefs and agent rules | `.junie/AGENTS.md`, `.junie/tasks/01.md` to `14.md`, `15.md`, `17A.md`, `20.md`, `21.md`, `23.md`, `24.md` |
 | Round sizes | `git diff --shortstat 15fa4a9..7340f7e` (8 files incl. the stray video, +408 -49); `git diff --shortstat 79c4f32..44316b9` (3 files, +260 -27) |
-| Commits made by Junie itself | `git log -1 f9c560d`, `git log -1 44316b9` (`Co-authored-by: Junie` trailer) |
+| Commits made by Junie itself | `git log -1 f9c560d`, `git log -1 44316b9`, `git log -1 6644f0a` (`Co-authored-by: Junie` trailer) |

@@ -10,7 +10,9 @@ up to x2 on top. Tag it in the open and you get a token 15 points: no read, no n
 The skill is a real one for competitive players: predicting a moving opponent through cover you
 cannot see through, and holding your shot until it is worth the most.
 
-Status: playable prototype. Tag `v0.1` is the first version; thirteen follow-up tasks, in two rounds,
+Play it: https://tekun.github.io/cloudread/ · Video (a scripted player plays): https://youtu.be/54nz83jPgcw
+
+Status: playable prototype. Tag `v0.1` is the first version; twenty follow-up tasks, in four rounds,
 were then done with JetBrains Junie CLI (see "Built with JetBrains Junie CLI"). See "Not done yet" at the bottom.
 
 ## Play
@@ -155,6 +157,8 @@ of the flight band and the cloud; the same for the leaderboard text. It checks t
 button is at least 44 CSS px at 1280 x 720 and 1024 x 768, that one tap is one shot or one letter,
 and that a saved score reaches `leaderboard.html` through the storage event without a reload.
 
+`npm test` prints 88 `ok` lines, one per check, across the four files.
+
 These tests cannot see pixels and do not run in a browser. `tools/device-check.js` repeats the
 touch, second-tab and screenshot checks in headless Edge with emulated touch; results and
 colour-vision comparison images are in `docs/device-check/`. Feel, a physical touch screen and a
@@ -169,24 +173,30 @@ The history has two stages, and the repository keeps them apart:
 
 | Stage | Commits | Built with |
 |---|---|---|
-| 1. Prototype | up to tag `v0.1` (`fc90595`) | a different AI coding agent, before Junie was used |
-| 2. Junie stage | the thirteen task commits after `v0.1`, in two rounds (tasks 1 to 9, then 10 to 13) | Junie CLI, one task brief per run |
+| 1. Prototype | up to tag `v0.1` (`fc90595`) | Claude, a different AI coding agent, before Junie was used |
+| 2. Junie stage | the twenty task commits after `v0.1`, in four rounds (tasks 1 to 9, 10 to 13, 14, then 20, 21, 23, 24, 17A and 15; the other numbers were briefs that were not run) | Junie CLI, one task brief per run; task 14 was finished in review |
+
+Size of the Junie stage: the 20 commits add 1,489 lines and remove 148. Most of that is test code; 225 of
+the added lines are game code. Junie did not write the core game.
 
 How stage 2 worked:
 
 1. **Brief.** `.junie/AGENTS.md` holds the project rules for the agent. `.junie/tasks/01.md` to
-   `13.md` hold one brief per task: goal, files in scope, constraints, acceptance criteria, the test
-   that must exist. Briefs 1 to 9 were written before the first round (commit `15fa4a9`), briefs 10
-   to 13 before the second (commit `79c4f32`); none has been edited since.
-2. **Junie.** Junie CLI was started once per brief, non-interactively, with the brief as its task.
-3. **`npm test`.** A wrapper script ran the whole test suite after each run and kept the change only
-   if it passed.
+   `14.md`, and the briefs of round 4 (`15.md`, `17A.md`, `20.md`, `21.md`, `23.md`, `24.md`), hold one brief per task: goal, files in scope, acceptance criteria and, except in briefs 2
+   and 7, the test that must exist. Briefs 1 to 9 were committed before the first round (`15fa4a9`),
+   briefs 10 to 13 before the second (`79c4f32`). Brief 14 was written before Junie ran but committed
+   after the run, just before the result (`ca53817`, then `9329011`). The round 4 briefs were
+   committed before their runs.
+2. **Junie.** Junie CLI ran non-interactively with the brief as its task, once per brief except tasks 1
+   and 2, where the launcher restarted it, and 20, whose first start failed before any work was done.
+3. **`npm test`.** For tasks 1 to 13 and round 4 the whole test suite ran after each run and the change was kept
+   only if it passed. Task 14 was stopped before that point (see the notes below).
 4. **Commit.** One commit per task.
 
 | Task | Brief | What Junie changed | Checked by | Commit |
 |---|---|---|---|---|
 | 1. Title and result screen legibility | `01.md` | One shared, darker screen dimmer behind the title and result text | New smoke-test check: text contrast of at least 7:1 against the brightest cloud | `4b761e5` |
-| 2. High-contrast hit feedback | `02.md` | Dark outline on the hit pop-up (score and nerve line) | New smoke-test check: outline present, contrast, fade and expiry | `16ec435` |
+| 2. High-contrast hit feedback | `02.md` | Dark outline on the hit pop-up (score and nerve line) | New smoke-test check: outline present, contrast, fade and expiry (the brief asked for no test) | `16ec435` |
 | 3. Leaderboard layout and fallback | `03.md` | `leaderboard.html`: background fills a tall window; "Local storage unavailable" message when storage is blocked, with recovery | New rule test that runs the page script against blocked storage | `d506910` |
 | 4. Touch target optimisation | `04.md` | On-screen letter keys from 58 x 60 to 62 x 68 (21% more area) on the same grid | Smoke test taps two corners of all 26 keys and the gaps between them at a 600 px wide window | `0676ec5` |
 | 5. Safe score exit | `05.md` | `Esc` on the tag screen saves the score before returning to the title | New keyboard tests: saved with a typed tag, saved as `FAN`, still not saved during play | `d3b71c1` |
@@ -198,22 +208,35 @@ How stage 2 worked:
 | 11. Results header that survives long scores | `11.md` | Width limit on every text of the results score row; stat columns respaced | New smoke test: text boxes stay apart and clear of the replay panel for scores up to 999,999 and at three window sizes | `1f0954f` |
 | 12. Cloud without straight cuts | `12.md` | Inner cloud shading kept inside the cloud body and faded at its edges, in place of a clip that cut it in straight lines; opaque cloud and rules unchanged | New smoke test: cloud shape unchanged; over 60 s no visible puff crosses the body edge or pops | `417002b` |
 | 13. Say what AVG ERROR measures | `13.md` | Label AVG HIT ERROR and a legend line saying it covers hidden hits, with the 70 px hit radius for comparison; the statistic is unchanged | Smoke test for the wording, the hit radius, the number drawn and `-` with no hidden hit | `44316b9` |
+| 14. Prove every scout is reachable by keyboard | `14.md` | Tests and README only; keyboard speed unchanged | Aim speed measured from `game.js`; all pairs reachable on the checked seeds; keyboard-only session reads 30 of 30 | `9329011` (finished in review) |
+| 20. Keep a new score lit on the second screen | `20.md` | `leaderboard.html`: a new score stays highlighted for 8 seconds, however often the page redraws | Device test with a fake clock: lit at 7 s, gone at 9 s, two scores expire separately | `c3f88bb` |
+| 21. Count only deliberate presses | `21.md` | `src/game.js`: second fingers, extra mouse buttons, taps in the black bars, held keys and double taps are ignored | Smoke, keyboard and device tests for each case | `d0e2b8d` |
+| 23. Ask an upright phone to turn | `23.md` | `index.html`: a hint above the title screen on a narrow, upright phone; the game can still be played upright | Device test: shown at 390 x 844, hidden at 844 x 390 and 1280 x 720, hidden in play | `c5f24f4` |
+| 24. A hasty click does not cost the next scout | `24.md` | `src/sim.js`: a wide shot in a scout's first 0.4 s does not spend it | Rule tests in both flight directions; scripted medians unchanged | `8a1bc16` |
+| 17A. The real place on the board | `17A.md` | `src/game.js`: places below seventh keep their number; a line says how many points are missing to pass the place above | Drawn text for places 1 to 7 and 15, and for a tie | `fb429d8` |
+| 15. A title screen that shows the game | `15.md` | `src/game.js`: the demo runs at full brightness with an outline of the hidden scout; text sits in two bands | Contrast, bands, captions and outline position on recorded draw calls; the outline never appears in play | `6644f0a` |
 
 Notes on this table:
 
-- Tasks 6 and 13 have the commit titles "Return idle play sessions to title" and "Clarify hit
-  error on results screens" because Junie made those commits itself. The other eleven were
-  committed by the wrapper script after `npm test` passed, with the title of the brief.
-- `npm test` passes on every one of these commits (re-run on an exported copy of each).
-- Junie did not write the `v0.1` prototype, the task briefs or this README section.
-- The five commits between the two rounds (`39b1043` to `79c4f32`) are review work done with a
-  different AI assistant, not by Junie. Each says so in its message. They remove a stray file,
+- Tasks 6, 13 and 15 have the commit titles "Return idle play sessions to title", "Clarify hit
+  error on results screens" and "Show the game on the attract screen" because Junie made those commits itself. The other commits carry
+  the title of the brief and were made outside Junie, by the wrapper script or in review.
+- Task 14: the machine's low-memory guard stopped Junie during its final `npm test`. In review that
+  test failed 29 of 30 (one planned shot landed just after the scout left the cloud). Claude
+  fixed the test plan and made the commit.
+- `npm test` was re-run on an exported copy of each round 1 commit (tasks 1 to 9) and passed on all of
+  them. Tasks 10 to 13 were committed only after it passed.
+- In tasks 1, 2 and 6 Junie also updated this README, which those briefs did not list.
+- Junie did not write the `v0.1` prototype, the task briefs or this README section. Gemini drafted
+  briefs 1 to 9; Claude wrote briefs 10 to 14 and those of round 4.
+- The five commits between the two rounds (`39b1043` to `79c4f32`) are review work done with
+  Claude, not by Junie. Each says so in its message. They remove a stray file,
   correct this README, add this section, widen the task 8 hint (Junie's version fired only for an
   early tag within the hit radius; it now also fires for an early miss, which is the case the first
   browser session had run into), and add briefs 10 to 13. The four round-2 commits were reviewed
   the same way and needed no fix.
-- The changes from tasks 10 to 13 are checked by automated tests only; nobody has looked at them in
-  a browser yet.
+- The screens from tasks 10 to 13 were looked at in headless-browser captures by an AI assistant; no
+  person has checked them yet.
 - What nobody has done yet is listed under "Not done yet".
 
 ## Originality
@@ -227,16 +250,18 @@ characters, maps, names or art from any existing game.
   a mouse, in a 1028 x 693 window. A full session ran from title to results without errors, and a
   saved score appeared on `leaderboard.html` in another tab. In that browser session the keyboard
   was used to start (Space), abort (Esc) and type the tag, not to aim.
-- No person has played it yet. Not tested at all: touch on a device, arrow/WASD aiming in a real
+- No real playtest yet: the owner tapped through one session on an Android phone held upright without
+  trying to play well. Touch, the results and the board worked; the picture was small. Not tested at all: arrow/WASD aiming in a real
   browser, the leaderboard on a physical second monitor, difficulty for real players.
-- Found in that session and since changed (see the task table below): text over the dimmed cloud,
+- Found in that session and since changed (see the task table above): text over the dimmed cloud,
   the hit pop-up on the white cloud, no hint to wait for the cloud, small on-screen tag keys, the
-  `leaderboard.html` background in a tall window. These changes are covered by automated tests. Scripted
+  `leaderboard.html` background in a tall window. These changes are covered by automated tests, except the
+  `leaderboard.html` background, whose layout has no test. Scripted
   headless-browser captures of the title, play and result screens at 1280 x 720 were looked at once
   during review; no person has checked them on a booth screen yet.
+- Tags are not filtered, and the admin page can only clear all scores, not remove one.
 - The title screen says "85 SECONDS"; the real length depends on the seed (83.8 to 86.4 s over
   seeds 1 to 300).
-- Hosted demo link and demo video.
 
 ## License
 
