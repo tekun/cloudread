@@ -8,6 +8,7 @@
   var W = 1280, H = 720;          // logical playfield
   var DT = 1 / 120;               // fixed simulation step
   var HIT_R = 70;                 // a shot within this distance of the hidden scout is a hit
+  var SPAWN_GRACE = 0.4;          // seconds a fresh scout is protected from wide shots
   var TOP = 96, BOT = 664;        // scouts stay between these heights (they ricochet off them)
   var MARGIN = 24;                // how far inside the bank a scout must be to count as hidden
   var LATE_GRACE = 0.7;           // seconds a scout can still be tagged in the open after it exits
@@ -188,6 +189,15 @@
       if (d < bestD) { bestD = d; bestT = act[i]; p = q; }
     }
     if (!bestT) return { type: 'dry' };
+    if (bestD > HIT_R && g.t < bestT.spawnT + SPAWN_GRACE) {
+      bestT = null; bestD = 1e9;
+      for (i = 0; i < act.length; i++) {
+        if (g.t < act[i].spawnT + SPAWN_GRACE) continue;
+        q = posAt(act[i], g.t); d = Math.hypot(q.x - x, q.y - y);
+        if (d < bestD) { bestD = d; bestT = act[i]; p = q; }
+      }
+      if (!bestT) return { type: 'dry' };
+    }
     g.shots++;
     var hidden = isHidden(bestT, g.t);
     var ev = { target: bestT, x: x, y: y, tx: p.x, ty: p.y, d: bestD, hidden: hidden, points: 0 };

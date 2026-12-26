@@ -52,6 +52,89 @@ t('scoring: deeper and closer pays more; one shot per scout', () => {
   assert.strictEqual(early.type, 'open'); assert.strictEqual(early.points, S.OPEN_POINTS); assert.strictEqual(early.early, true);
 });
 
+function runsByDirection(select) {
+  const runs = {};
+  for (let seed = 1; seed <= 100 && (!runs[1] || !runs[-1]); seed++) {
+    const run = S.buildRun(seed), tg = select(run);
+    if (!runs[tg.dir]) runs[tg.dir] = run;
+  }
+  assert.ok(runs[1] && runs[-1], 'need scouts flying in both directions');
+  return [runs[1], runs[-1]];
+}
+
+t('wide shots protect a fresh lone scout and fall back to an older scout in both directions', () => {
+  const results = [];
+  for (const run of runsByDirection(r => r.targets[0])) {
+    const tg = run.targets[0], g = S.createGame(run);
+    S.step(g, tg.spawnT + 0.1);
+    const before = JSON.stringify({ shots: g.shots, misses: g.misses, streak: g.streak, res: g.res, bestShotData: g.bestShotData });
+    const ev = S.shoot(g, S.W / 2, S.H / 2);
+    results.push({ direction: tg.dir, type: ev.type,
+      unchanged: before === JSON.stringify({ shots: g.shots, misses: g.misses, streak: g.streak, res: g.res, bestShotData: g.bestShotData }) });
+  }
+  for (const run of runsByDirection(r => r.targets[r.levels[4].first + 1])) {
+    const old = run.targets[run.levels[4].first], fresh = run.targets[old.id + 1], g = S.createGame(run);
+    S.step(g, fresh.spawnT + 0.1);
+    const p = S.posAt(fresh, g.t), x = p.x + fresh.dir * 100;
+    assert.ok(Math.hypot(p.x - x, p.y - p.y) < Math.hypot(S.posAt(old, g.t).x - x, S.posAt(old, g.t).y - p.y));
+    assert.deepStrictEqual(S.activeTargets(g), [old, fresh]);
+    const ev = S.shoot(g, x, p.y);
+    S.step(g, 0.1);
+    const later = S.posAt(fresh, g.t), next = S.shoot(g, later.x, later.y);
+    results.push({ direction: fresh.dir, type: ev.type, older: ev.target === old, next: next.type, nextIsFresh: next.target === fresh });
+  }
+  assert.deepStrictEqual(results, [
+    { direction: 1, type: 'dry', unchanged: true },
+    { direction: -1, type: 'dry', unchanged: true },
+    { direction: 1, type: 'miss', older: true, next: 'open', nextIsFresh: true },
+    { direction: -1, type: 'miss', older: true, next: 'open', nextIsFresh: true }
+  ]);
+});
+
+t('fresh direct shots count and wide shots count after the grace period in both directions', () => {
+  for (const run of runsByDirection(r => r.targets[0])) {
+    const tg = run.targets[0];
+    for (const offset of [0, S.HIT_R]) {
+      const g = S.createGame(run); S.step(g, tg.spawnT + 0.1);
+      const p = S.posAt(tg, g.t), ev = S.shoot(g, p.x, p.y + offset);
+      assert.strictEqual(ev.type, 'open'); assert.strictEqual(ev.target, tg); assert.strictEqual(g.shots, 1);
+    }
+    for (const age of [0.4, 0.5]) {
+      const g = S.createGame(run); S.step(g, tg.spawnT + age);
+      const ev = S.shoot(g, S.W / 2, S.H / 2);
+      assert.strictEqual(ev.type, 'miss'); assert.strictEqual(ev.target, tg); assert.strictEqual(g.misses, 1);
+      assert.strictEqual(ev.hint, true, 'first wide shot after grace still shows the cloud hint');
+    }
+    const g = S.createGame(run); S.step(g, tg.spawnT + 0.399);
+    assert.strictEqual(S.shoot(g, S.W / 2, S.H / 2).type, 'dry');
+  }
+});
+
+t('a protected wide shot preserves an existing streak and best shot', () => {
+  const run = S.buildRun(7), g = S.createGame(run), first = run.targets[0], next = run.targets[1];
+  S.step(g, first.tEnter + 0.1);
+  const p = S.posAt(first, g.t); S.shoot(g, p.x, p.y);
+  S.step(g, next.spawnT + 0.1 - g.t);
+  const before = JSON.stringify({ shots: g.shots, misses: g.misses, streak: g.streak, res: g.res, bestShotData: g.bestShotData });
+  assert.strictEqual(S.shoot(g, S.W / 2, S.H / 2).type, 'dry');
+  assert.strictEqual(JSON.stringify({ shots: g.shots, misses: g.misses, streak: g.streak, res: g.res, bestShotData: g.bestShotData }), before);
+});
+
+t('fast centre clicks after a miss leave the next scout available', () => {
+  for (const run of runsByDirection(r => r.targets[1])) {
+    const g = S.createGame(run), first = run.targets[0], next = run.targets[1];
+    S.step(g, first.spawnT + 0.5);
+    assert.strictEqual(S.shoot(g, S.W / 2, S.H / 2).type, 'miss');
+    for (const age of [0.01, 0.1, 0.2, 0.3]) {
+      S.step(g, next.spawnT + age - g.t);
+      assert.strictEqual(S.shoot(g, S.W / 2, S.H / 2).type, 'dry');
+      assert.strictEqual(g.res[next.id], null);
+    }
+    const p = S.posAt(next, g.t);
+    assert.strictEqual(S.shoot(g, p.x, p.y).type, 'open');
+  }
+});
+
 t('hint only accompanies the first counted shot if it is fired before the first scout enters the cloud', () => {
   const run = S.buildRun(7), first = run.targets[0], second = run.targets[1], nextCloud = run.targets[2];
   function shootAt(g, tg, time, offset = 0) {

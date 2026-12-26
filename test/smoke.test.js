@@ -479,7 +479,7 @@ for (const score of [18000, 999999]) {
     assert.ok(hud && hud.textAlign === 'right' && hud.args[1] <= 1256 && hud.args[2] < 70,
       'the six-digit play HUD score must stay right-aligned in the HUD');
   }
-  frames(10, () => S.activeTargets(G.game).length === 0);
+  frames(10, () => G.game.t < G.game.run.targets[0].spawnT + 0.5);
   tap(640, 360); assert.ok(G.game.shots > 0);
   const realSummary = S.summary;
   S.summary = g => ({ ...realSummary(g), score, rank: 'ON CLOUD NINE', hits: 30, total: 30,
@@ -521,7 +521,7 @@ function inputTest(name, test) {
 }
 function activeScout() {
   tap(640, 360); assert.strictEqual(G.mode, 'play');
-  frames(10, () => S.activeTargets(G.game).length === 0);
+  frames(10, () => G.game.t < G.game.run.targets[0].spawnT + 0.5);
   assert.ok(S.activeTargets(G.game).length);
 }
 function inputBoard() {
@@ -547,7 +547,7 @@ for (const [label, y] of [['upper', 20], ['lower', 740]]) {
   inputTest(label + ' letterbox is not a shot, but the field edge is', () => {
     window.innerWidth = 1024; window.innerHeight = 768; listeners.window.resize();
     tap(512, y); assert.strictEqual(G.mode, 'play', 'a title tap in a bar starts play');
-    frames(10, () => S.activeTargets(G.game).length === 0);
+    frames(10, () => G.game.t < G.game.run.targets[0].spawnT + 0.5);
     tap(512, y); assert.strictEqual(G.game.shots, 0);
     tap(0, 96); assert.strictEqual(G.game.shots, 1, 'logical (0, 0) counts');
   });

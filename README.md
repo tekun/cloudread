@@ -77,8 +77,10 @@ On Cloud Nine (10000).
 - **Deliberate presses**: secondary pointers, non-primary mouse buttons and taps in the black bars
   do not fire; held keys and double taps are guarded at screen transitions. A palm that lands before
   a finger is itself the primary pointer and still counts.
-- **Attract screen**: when nobody plays, a scripted player demonstrates the game behind the title,
-  the rules and today's top 5.
+- **Time to react**: a wide shot in a scout's first 0.4 s does not spend that scout; it counts for
+  the nearest older active scout instead, if there is one. A direct shot still counts immediately.
+- **Attract screen**: when nobody plays, a scripted player runs behind the title, the rules and
+  today's top 5. A dark layer keeps the text readable, so the demo behind it is faint.
 - **Clean reset**: the results screen asks for a tag of up to 5 characters. The on-screen keys are
   A to Z only; digits can be typed on a hardware keyboard. An empty tag is saved as `FAN`. If the
   player walks away from the tag screen the score is saved after 25 s with whatever was typed; the
