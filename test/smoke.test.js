@@ -380,6 +380,130 @@ for (const input of ['mouse', 'touch', 'keyboard']) {
 }
 console.log('ok  first-scout hint appears once per session for mouse, touch and keyboard');
 
+// Every press gets readable feedback, including spent scouts and dry presses.
+const pressFailures = [];
+function pressCheck(name, fn) {
+  try { fn(); console.log('ok  ' + name); }
+  catch (error) { pressFailures.push(name + ': ' + error.message); console.error('not ok  ' + pressFailures[pressFailures.length - 1]); }
+  finally { recorded = null; key('Escape'); }
+}
+function captureFrame() { recorded = []; frames(1 / 60); const calls = recorded; recorded = null; return calls; }
+function textCalls(calls, label) { return calls.filter(c => c.kind === 'fillText' && c.args[0] === label); }
+function waitFor(t) { frames(15, () => G.game.t < t); assert.ok(G.game.t >= t, 'target time must be reached'); }
+function wideTap(tg) {
+  const p = S.posAt(tg, G.game.t);
+  tap(p.x, p.y < 360 ? p.y + 120 : p.y - 120);
+}
+function scoutFills(calls) {
+  return calls.filter(c => c.kind === 'fill' && c.path.some(p => p.kind === 'moveTo' && p.args[0] === 22 && p.args[1] === 0));
+}
+function trailFills(calls) {
+  return calls.filter(c => c.kind === 'fill' && typeof c.color === 'string' && c.color.startsWith('rgba(255,178,31,'));
+}
+pressCheck('press criterion 1: spent scouts', () => {
+  tap(640, 360);
+  const tg = G.game.run.targets[0]; waitFor(tg.spawnT + 0.5);
+  let calls = captureFrame(), scout = scoutFills(calls)[0];
+  assert.ok(scout && scout.color === '#ffb21f' && scout.alpha === 1 && trailFills(calls).length, 'live scout and trail');
+  wideTap(tg); assert.strictEqual(G.game.res[tg.id].type, 'miss');
+  calls = captureFrame(); scout = scoutFills(calls)[0];
+  assert.ok(scout && /^#([\da-f]{2})\1\1$/i.test(scout.color) && scout.alpha === 0.5, 'missed scout must be grey at half opacity');
+  assert.strictEqual(trailFills(calls).length, 0, 'spent scout must not leave an orange trail');
+  waitFor(tg.tExit + 0.8);
+  calls = captureFrame(); scout = scoutFills(calls)[0];
+  assert.ok(G.game.t < tg.spawnT + tg.life && scout && scout.alpha === 0.5, 'scout stays spent after its scoring window');
+});
+pressCheck('press criterion 2: dry answers', () => {
+  tap(640, 360);
+  const tg = G.game.run.targets[0]; waitFor(tg.spawnT + 0.5);
+  const p = S.posAt(tg, G.game.t), missY = p.y < 360 ? p.y + 120 : p.y - 120;
+  tap(p.x, missY);
+  assert.strictEqual(G.game.res[tg.id].type, 'miss');
+  const stats = () => [G.game.score, G.game.streak, G.game.shots, G.game.misses];
+  const before = stats();
+  for (let i = 0; i < 10; i++) {
+    const x = i === 0 ? p.x : 640 + i, y = i === 0 ? missY : 300;
+    tap(x, y);
+    const calls = captureFrame(), messages = calls.filter(c => c.kind === 'fillText' && ['ALREADY SHOT', 'NO TARGET'].includes(c.args[0]));
+    assert.deepStrictEqual(stats(), before, 'dry presses must not change the score or counts');
+    assert.strictEqual(messages.length, 1, 'each dry press replaces the previous message');
+    assert.strictEqual(messages[0].args[0], 'ALREADY SHOT');
+    assert.strictEqual(messages[0].args[1], Math.min(S.W - 90, Math.max(90, x)), 'dry feedback follows the crosshair within the field');
+    if (i === 0) {
+      const miss = textCalls(calls, 'MISS')[0], detail = textCalls(calls, 'TOO EARLY')[0], dry = messages[0];
+      assert.ok(miss && detail && (dry.args[2] - fontSize(dry) / 2 > detail.args[2] + fontSize(detail) / 2 ||
+        dry.args[2] + fontSize(dry) / 2 < miss.args[2] - fontSize(miss) / 2), 'dry text must not overlap miss feedback');
+    }
+  }
+  tap(0, 0);
+  let edge = textCalls(captureFrame(), 'ALREADY SHOT')[0];
+  assert.ok(edge && edge.args[1] >= 90 && edge.args[2] - fontSize(edge) / 2 >= 74, 'dry message stays visible at the top left');
+  tap(S.W, S.H);
+  edge = textCalls(captureFrame(), 'ALREADY SHOT')[0];
+  assert.ok(edge && edge.args[1] <= S.W - 90 && edge.args[2] + fontSize(edge) / 2 <= S.H, 'dry message stays visible at the bottom right');
+  assert.deepStrictEqual(stats(), before);
+  waitFor(tg.spawnT + tg.life + 0.02);
+  frames(15, () => S.activeTargets(G.game).length > 0);
+  assert.strictEqual(S.activeTargets(G.game).length, 0, 'test needs an empty sky');
+  tap(640, 300);
+  const calls = captureFrame();
+  assert.strictEqual(textCalls(calls, 'NO TARGET').length, 1);
+  assert.strictEqual(textCalls(calls, 'ALREADY SHOT').length, 0);
+  assert.deepStrictEqual(stats(), before);
+});
+pressCheck('press criterion 3: every early miss', () => {
+  tap(640, 360);
+  for (let i = 0; i < 2; i++) {
+    const tg = G.game.run.targets[i]; waitFor(tg.spawnT + 0.5);
+    assert.ok(G.game.t < tg.tEnter, 'miss must be before cloud entry');
+    wideTap(tg); assert.strictEqual(G.game.res[tg.id].type, 'miss');
+    const calls = captureFrame();
+    assert.strictEqual(textCalls(calls, 'TOO EARLY').length, 1, 'each early miss needs its reason');
+    assert.strictEqual(textCalls(calls, 'WAIT UNTIL IT IS INSIDE THE CLOUD').length, i === 0 ? 1 : 0);
+    assert.ok(!calls.some(c => c.kind === 'fillText' && / px off$/.test(c.args[0])), 'early miss replaces pixel distance');
+  }
+  const tg = G.game.run.targets[2]; waitFor(tg.tEnter + 0.1); wideTap(tg);
+  assert.strictEqual(G.game.res[tg.id].type, 'miss');
+  const calls = captureFrame();
+  assert.ok(calls.some(c => c.kind === 'fillText' && / px off$/.test(c.args[0])), 'hidden miss retains pixel distance');
+});
+pressCheck('press criterion 4: feedback stays below HUD', () => {
+  const failures = [];
+  for (const kind of ['hit', 'miss', 'open', 'escaped', 'dry', 'nerve', 'hit-later']) {
+    try {
+      tap(640, 360);
+      const tg = G.game.run.targets[0], y = kind === 'hit-later' ? 160 : 96;
+      tg.ys.fill(y);
+      if (kind === 'dry') tap(640, 80);
+      else if (kind === 'escaped') waitFor(tg.tGone);
+      else if (kind === 'nerve') { waitFor(tg.tEnter + 0.1); listeners.canvas.pointermove(ev(640, 80)); }
+      else {
+        waitFor(kind === 'hit' || kind === 'hit-later' ? tg.tEnter + 0.1 : tg.spawnT + 0.5);
+        const p = S.posAt(tg, G.game.t);
+        if (kind === 'miss') tap(p.x + (p.x < 640 ? 120 : -120), p.y);
+        else tap(p.x, p.y);
+        assert.strictEqual(G.game.res[tg.id].type, kind === 'hit-later' ? 'hit' : kind);
+      }
+      const labels = kind === 'hit' || kind === 'hit-later' ? [s => s.startsWith('+'), s => s.startsWith('NERVE x')] :
+        kind === 'miss' ? [s => s === 'MISS', s => s === 'TOO EARLY'] :
+        kind === 'open' ? [s => s === '+15', s => s === 'TOO EARLY - WAIT FOR THE CLOUD'] :
+        kind === 'escaped' ? [s => s === 'ESCAPED'] : kind === 'dry' ? [s => s === 'NO TARGET'] : [s => /^x\d/.test(s)];
+      for (let frame = 0; frame < (kind === 'nerve' ? 1 : 50); frame++) {
+        const calls = captureFrame();
+        for (const match of labels) {
+          const label = calls.find(c => c.kind === 'fillText' && match(c.args[0]));
+          assert.ok(label, kind + ' feedback must be drawn throughout its life');
+          assert.ok(label.args[2] - fontSize(label) / 2 >= 74, kind + ' text overlaps HUD: ' + label.args[0]);
+          if (kind !== 'nerve') assert.ok(label.args[2] > (kind === 'dry' ? 80 : y), kind + ' feedback must be below its anchor');
+        }
+      }
+    } catch (error) { failures.push(kind + ': ' + error.message); }
+    finally { recorded = null; key('Escape'); }
+  }
+  assert.deepStrictEqual(failures, [], failures.join('\n'));
+});
+assert.deepStrictEqual(pressFailures, [], pressFailures.join('\n'));
+
 // Hidden-hit score and detail must stay legible on both the white cloud and dark sky.
 tap(640, 360);
 let hidden;

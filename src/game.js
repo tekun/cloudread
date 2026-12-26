@@ -66,6 +66,7 @@
     hit: function (nerve, streak) { tone(520 + nerve * 160 + streak * 25, 1100 + nerve * 200, 0.16, 'triangle', 0.16); tone(180, 60, 0.12, 'sine', 0.2); },
     miss: function () { tone(190, 70, 0.28, 'sawtooth', 0.09); },
     open: function () { tone(330, 250, 0.12, 'square', 0.05); },
+    dry: function () { tone(480, 320, 0.035, 'sine', 0.025); },
     escaped: function () { tone(260, 130, 0.22, 'sine', 0.08); },
     level: function () { tone(392, 392, 0.1, 'triangle', 0.1); setTimeout(function () { tone(587, 587, 0.16, 'triangle', 0.1); }, 110); },
     start: function () { tone(294, 880, 0.35, 'triangle', 0.13); },
@@ -139,8 +140,20 @@
     if (mode === 'board' && modeT > 1.2) startAttract(true);
   }
   function fire(x, y) {
+    for (var i = fx.length - 1; i >= 0; i--) if (fx[i].type === 'dry') fx.splice(i, 1);
     var ev = S.shoot(game, x, y);
-    if (ev.type === 'dry') return;
+    if (ev.type === 'dry') {
+      var ts = game.run.targets, spent = false;
+      for (i = 0; i < ts.length; i++) {
+        if (game.res[i] && game.res[i].type === 'miss' && game.t >= ts[i].spawnT && game.t <= ts[i].spawnT + ts[i].life) {
+          spent = true; break;
+        }
+      }
+      fx.push({ type: 'dry', x: x, y: y, t: 0, life: 0.9, text: spent ? 'ALREADY SHOT' : 'NO TARGET' });
+      if (fx.length > 24) fx.shift();
+      sfx.dry();
+      return;
+    }
     addShotFx(ev, true);
   }
   function typeKey(ch) {
@@ -190,7 +203,7 @@
       burst(ev.tx, ev.ty, 16 + Math.round(ev.nerve * 6), '#ffd45a');
       if (loud) sfx.hit(ev.depth, ev.streak);
     } else if (ev.type === 'miss') {
-      f.text = 'MISS'; f.sub = Math.round(ev.d) + ' px off';
+      f.text = 'MISS'; f.sub = game.t < ev.target.tEnter ? 'TOO EARLY' : Math.round(ev.d) + ' px off';
       if (loud) sfx.miss();
     } else {
       f.text = '+' + ev.points; f.sub = ev.early ? 'TOO EARLY - WAIT FOR THE CLOUD' : 'TOO LATE - IT WAS OUT';
@@ -199,7 +212,7 @@
     }
     fx.push(f);
     if (ev.hint && loud) fx.push({ type: 'hint', t: 0, life: 2.5 });
-    if (fx.length > 24) fx.shift();
+    if (fx.length > 24) fx.splice(0, fx.length - 24);
   }
   function burst(x, y, n, color) {
     for (var i = 0; i < n; i++) {
@@ -214,6 +227,7 @@
       if (e.type === 'escaped') {
         var p = S.posAt(e.target, game.t);
         fx.push({ type: 'escaped', x: Math.min(W - 90, Math.max(90, p.x)), y: p.y, tx: p.x, ty: p.y, t: 0, life: 0.9, text: 'ESCAPED', sub: '' });
+        if (fx.length > 24) fx.shift();
         if (loud) sfx.escaped();
       } else if (e.type === 'level') {
         banner = { level: e.level, t: 0 };
@@ -344,7 +358,7 @@
         ctx.beginPath(); ctx.arc(b.x, b.y, 7 - i * 0.5, 0, 6.283); ctx.fill(); ctx.stroke();
       }
     }
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
+    ctx.save(); if (ghost) ctx.globalAlpha *= 0.5; ctx.translate(p.x, p.y); ctx.rotate(ang);
     ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-14, -13); ctx.lineTo(-6, 0); ctx.lineTo(-14, 13); ctx.closePath();
     ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.stroke();   // halo: edge on mid-blue sky
     ctx.fillStyle = ghost || '#ffb21f'; ctx.fill();
@@ -357,7 +371,7 @@
       var tg = ts[i], res = game.res[i];
       if (game.t < tg.spawnT || game.t > tg.spawnT + tg.life) continue;
       if (res && res.type !== 'miss' && res.type !== 'escaped') continue;   // tagged scouts are gone
-      drawScout(tg, game.t, null);
+      drawScout(tg, game.t, res && res.type === 'miss' ? '#888888' : null);
     }
   }
   function drawCloud() {
@@ -402,6 +416,8 @@
     ctx.strokeStyle = 'rgba(0,51,102,' + a + ')'; ctx.lineWidth = 7; ctx.stroke();
     ctx.strokeStyle = 'rgba(255,178,31,' + a + ')'; ctx.lineWidth = 3; ctx.stroke();
   }
+  function belowHud(y, offset, rise, size) { return y - offset - rise - size / 2 < 74; }
+  function belowAnchor(y, size) { return Math.max(y + 40, 79 + size / 2); }
   function drawFx() {
     var i;
     for (i = 0; i < parts.length; i++) {
@@ -415,21 +431,28 @@
       if (f.type === 'hit') {
         ctx.strokeStyle = 'rgba(255,212,90,' + a + ')'; ctx.lineWidth = 6 * a + 1;
         ctx.beginPath(); ctx.arc(f.tx, f.ty, 14 + u * 70, 0, 6.283); ctx.stroke();
-        text(f.text, f.tx, f.ty - 44 - u * 30, 40, 'rgba(255,224,120,' + a + ')', 'center', '900', null, 'rgba(6,22,52,' + a + ')');
-        text(f.sub, f.tx, f.ty - 12 - u * 30, 17, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
+        var hitY = belowHud(f.ty, 44, 30, 40) ? belowAnchor(f.ty, 40) + u * 30 : f.ty - 44 - u * 30;
+        text(f.text, f.tx, hitY, 40, 'rgba(255,224,120,' + a + ')', 'center', '900', null, 'rgba(6,22,52,' + a + ')');
+        text(f.sub, f.tx, hitY + 32, 17, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
       } else if (f.type === 'miss') {
         ctx.beginPath(); ctx.arc(f.x, f.y, S.HIT_R * Math.min(1, u * 4), 0, 6.283); strokeMiss(a);
         ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.tx, f.ty); strokeMiss(a); ctx.setLineDash([]);
         ctx.beginPath(); ctx.moveTo(f.tx - 14, f.ty - 14); ctx.lineTo(f.tx + 14, f.ty + 14); ctx.moveTo(f.tx + 14, f.ty - 14); ctx.lineTo(f.tx - 14, f.ty + 14); strokeMiss(a);
-        text(f.text, f.x, f.y - 40, 30, 'rgba(255,178,31,' + a + ')', 'center', '900', null, 'rgba(0,51,102,' + a + ')', 'rgba(255,255,255,' + a + ')');
-        text(f.sub, f.x, f.y - 14, 16, 'rgba(255,178,31,' + a + ')', 'center', null, null, 'rgba(0,51,102,' + a + ')', 'rgba(255,255,255,' + a + ')');
+        var missY = belowHud(f.y, 40, 0, 30) ? belowAnchor(f.y, 30) : f.y - 40;
+        text(f.text, f.x, missY, 30, 'rgba(255,178,31,' + a + ')', 'center', '900', null, 'rgba(0,51,102,' + a + ')', 'rgba(255,255,255,' + a + ')');
+        text(f.sub, f.x, missY + 26, 16, 'rgba(255,178,31,' + a + ')', 'center', null, null, 'rgba(0,51,102,' + a + ')', 'rgba(255,255,255,' + a + ')');
       } else if (f.type === 'open') {
-        text(f.text, f.tx, f.ty - 40 - u * 20, 26, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
-        text(f.sub, Math.min(W - 190, Math.max(190, f.tx)), f.ty - 14 - u * 20, 15, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
+        var openY = belowHud(f.ty, 40, 20, 26) ? belowAnchor(f.ty, 26) + u * 20 : f.ty - 40 - u * 20;
+        text(f.text, f.tx, openY, 26, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
+        text(f.sub, Math.min(W - 190, Math.max(190, f.tx)), openY + 26, 15, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
       } else if (f.type === 'hint') {
         text('WAIT UNTIL IT IS INSIDE THE CLOUD', W / 2, 112, 28, 'rgba(255,255,255,' + a + ')', 'center', '900', null, 'rgba(6,22,52,' + a + ')');
+      } else if (f.type === 'dry') {
+        var dryY = f.y <= H - 80 ? belowAnchor(f.y, 20) + u * 20 : f.y - 90 - u * 20;
+        text(f.text, Math.min(W - 90, Math.max(90, f.x)), dryY, 20, 'rgba(255,255,255,' + a * 0.9 + ')', 'center', null, null, 'rgba(6,22,52,' + a * 0.9 + ')');
       } else {
-        text(f.text, f.x, f.y - 30 - u * 20, 20, 'rgba(255,255,255,' + a * 0.9 + ')', 'center', null, null, 'rgba(6,22,52,' + a * 0.9 + ')');
+        var otherY = belowHud(f.y, 30, 20, 20) ? belowAnchor(f.y, 20) + u * 20 : f.y - 30 - u * 20;
+        text(f.text, f.x, otherY, 20, 'rgba(255,255,255,' + a * 0.9 + ')', 'center', null, null, 'rgba(6,22,52,' + a * 0.9 + ')');
       }
     }
   }
@@ -449,7 +472,7 @@
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 12; ctx.stroke();      // same three-layer edge as the scout
       ctx.strokeStyle = '#003366'; ctx.lineWidth = 9; ctx.stroke();
       ctx.strokeStyle = '#ffb21f'; ctx.lineWidth = 5; ctx.stroke();
-      text('x' + S.nerveMult(depth).toFixed(1), x + 44, y - 30, 20, '#ffb21f', 'left', '900', null, '#003366', '#ffffff');
+      text('x' + S.nerveMult(depth).toFixed(1), x + 44, belowHud(y, 30, 0, 20) ? belowAnchor(y, 20) : y - 30, 20, '#ffb21f', 'left', '900', null, '#003366', '#ffffff');
     }
     ctx.globalAlpha = 1;
   }

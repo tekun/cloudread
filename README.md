@@ -62,6 +62,8 @@ centre actually turns.
 - Miss (more than 70 px away) or escape: 0, and the streak resets
 - One shot per scout. Clicking blindly wastes the scout.
 
+A missed scout turns grey and loses its trail; further dry presses say `ALREADY SHOT` while a missed scout is flying and `NO TARGET` otherwise.
+
 On the results screen, READS is the number of hidden hits. AVG HIT ERROR and NERVE are averages over
 those hidden hits only; misses, hits in the open and escapes are left out. With one hidden hit, AVG
 HIT ERROR is the distance of that one shot. Its px unit refers to the 1280 x 720 logical field, not
