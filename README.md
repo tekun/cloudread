@@ -79,8 +79,8 @@ On Cloud Nine (10000).
   a finger is itself the primary pointer and still counts.
 - **Time to react**: a wide shot in a scout's first 0.4 s does not spend that scout; it counts for
   the nearest older active scout instead, if there is one. A direct shot still counts immediately.
-- **Attract screen**: when nobody plays, a scripted player runs behind the title, the rules and
-  today's top 5. A dark layer keeps the text readable, so the demo behind it is faint.
+- **Attract screen**: a scripted player demonstrates shots at full brightness, with a demo-only
+  outline revealing hidden scouts. Dark top and bottom bands carry the instructions and today's top 5.
 - **Clean reset**: the results screen asks for a tag of up to 5 characters. The on-screen keys are
   A to Z only; digits can be typed on a hardware keyboard. An empty tag is saved as `FAN`. If the
   player walks away from the tag screen the score is saved after 25 s with whatever was typed; the

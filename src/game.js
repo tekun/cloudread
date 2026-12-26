@@ -29,6 +29,7 @@
   var keys = {};
   var clock = 0, modeT = 0, acc = 0, lastTs = 0, lastInputTime = 0;
   var nameStartedAt = 0, attractReadyAt = 0;
+  var lastDemoShot = null;
   var result = null, nameStr = '', saved = null, runCount = 0, banner = null, replayStart = 0;
   var edge = makeEdges();
 
@@ -83,6 +84,7 @@
     var run = S.buildRun((Date.now() ^ 0x9e3779b9) >>> 0);
     game = S.createGame(run);
     bot = S.makeBot(run, { depth: 0.55, sigma: 26, seed: (Date.now() & 0xffff) + 1 });
+    lastDemoShot = null;
     fx = []; parts = []; banner = null; result = null; saved = null; nameStr = '';
     setMode('attract');
   }
@@ -245,7 +247,10 @@
         var evs = S.step(game, DT);
         if (bot) {
           var shots = bot.think(game);
-          for (i = 0; i < shots.length; i++) { var ev = S.shoot(game, shots[i].x, shots[i].y); if (ev.type !== 'dry') addShotFx(ev, false); }
+          for (i = 0; i < shots.length; i++) {
+            var ev = S.shoot(game, shots[i].x, shots[i].y);
+            if (ev.type !== 'dry') { lastDemoShot = game.t; addShotFx(ev, false); }
+          }
         }
         handleSimEvents(evs, mode === 'play');
         if (mode === 'attract' && game.done) { startAttract(); break; }
@@ -378,6 +383,20 @@
     }
     ctx.restore();
   }
+  function drawDemoXray() {
+    var ts = game.run.targets;
+    for (var i = 0; i < ts.length; i++) {
+      var tg = ts[i], res = game.res[i];
+      if (game.t < tg.spawnT || game.t > tg.spawnT + tg.life || !S.isHidden(tg, game.t)) continue;
+      if (res && res.type !== 'miss' && res.type !== 'escaped') continue;
+      var p = S.posAt(tg, game.t), q = S.posAt(tg, game.t + 0.03);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(q.y - p.y, q.x - p.x));
+      ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-14, -13); ctx.lineTo(-6, 0); ctx.lineTo(-14, 13); ctx.closePath();
+      ctx.setLineDash([6, 4]); ctx.strokeStyle = '#003366'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+      ctx.restore();
+    }
+    text('DEMO - YOU WILL NOT SEE IT', (cloudNow[0] + cloudNow[1]) / 2, 112, 23, '#003366', 'center', '900');
+  }
   function strokeMiss(a) {
     ctx.strokeStyle = 'rgba(255,255,255,' + a + ')'; ctx.lineWidth = 10; ctx.stroke();    // halo, as on the scout
     ctx.strokeStyle = 'rgba(0,51,102,' + a + ')'; ctx.lineWidth = 7; ctx.stroke();
@@ -471,7 +490,9 @@
 
   /* ---------- screens ---------- */
   function drawWorld(withCrosshair) {
-    drawSky(); drawScouts(); drawCloud(); drawFx();
+    drawSky(); drawScouts(); drawCloud();
+    if (mode === 'attract') drawDemoXray();
+    drawFx();
     if (withCrosshair) drawCrosshair(cross.x, cross.y, 1);
     else if (bot) { var a = bot.aim(game); if (a) drawCrosshair(a.x, a.y, 0.7); }
   }
@@ -480,18 +501,22 @@
   }
   function drawAttract() {
     drawWorld(false);
-    dimScreen();
-    text('CLOUDREAD', 70, 130, 110, '#ffffff', 'left', '900');
-    text('9 CLOUDS.  85 SECONDS.  CAN YOU SHOOT WHAT YOU CANNOT SEE?', 74, 205, 24, '#ffd45a', 'left', '800', 1130);
-    var rules = ['1   Scouts fly into the cloud and vanish.',
-                 '2   Read the flight. Shoot where it IS, inside the cloud.',
-                 '3   One shot each. Wait longer, score more (up to x3).'];
-    for (var i = 0; i < rules.length; i++) text(rules[i], 74, 280 + i * 44, 23, '#ffffff', 'left', '600', 730);
-    text('MOUSE: aim + click      TOUCH: tap      KEYS: arrows + space', 74, 430, 17, '#8fd0ff', 'left', '700');
-    panel(830, 250, 380, 330);
-    text("TODAY'S TOP 5", 1020, 286, 22, '#ffd45a', 'center');
-    boardRows(860, 340, 320, B.top(store, 5, { day: B.dayKey() }), null, 46);
-    if (Math.floor(clock * 1.6) % 2 === 0) text('CLICK  -  TAP  -  PRESS SPACE  TO PLAY', W / 2, 640, 36, '#ffffff', 'center', '900');
+    ctx.fillStyle = 'rgba(4,16,40,0.94)'; ctx.fillRect(0, 0, W, 88); ctx.fillRect(0, 600, W, 120);
+    text('CLOUDREAD', 24, 44, 60, '#ffffff', 'left', '900', 410);
+    text('9 CLOUDS.  85 SECONDS.  CAN YOU SHOOT WHAT YOU CANNOT SEE?', W - 24, 44, 21, '#ffd45a', 'right', '800', 800);
+    var active = S.activeTargets(game), hidden = false, incoming = false;
+    for (var i = 0; i < active.length; i++) {
+      if (S.isHidden(active[i], game.t)) hidden = true;
+      else if (game.t < active[i].tEnter) incoming = true;
+    }
+    var caption = lastDemoShot !== null && game.t - lastDemoShot < 1 ? 'ONE SHOT. LATER = MORE POINTS' :
+      hidden ? 'NOW IT IS HIDDEN - WAIT...' : incoming ? 'IT FLIES IN' : 'SHOOT WHERE IT IS, INSIDE THE CLOUD';
+    text(caption, 24, 620, 27, '#ffffff', 'left', '900', 620);
+    text('CLICK  -  TAP  -  PRESS SPACE  TO PLAY', W - 24, 620, 28 + 2 * Math.sin(clock * 3), '#ffffff', 'right', '900', 600);
+    text('MOUSE: aim + click      TOUCH: tap      KEYS: arrows + space', 24, 659, 21, '#8fd0ff', 'left', '700', 1232);
+    var rows = B.top(store, 5, { day: B.dayKey() });
+    var leaders = rows.map(function (e, n) { return (n + 1) + ' ' + e.name + ' ' + e.score; }).join('     ');
+    text("TODAY'S TOP 5: " + (leaders || 'NO SCORES YET - BE THE FIRST'), 24, 699, 21, '#ffd45a', 'left', '800', 1232);
   }
   function drawPlay() {
     drawWorld(true); drawHud(); drawBanner();

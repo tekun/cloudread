@@ -10,7 +10,7 @@ let raf = null, drawCalls = 0, posted = 0, now = 0;
 let recorded = null;
 let currentPath = [];
 const states = [];
-const ctx = new Proxy({ globalAlpha: 1 }, {
+const ctx = new Proxy({ globalAlpha: 1, tx: 0, ty: 0, dash: [] }, {
   get(t, k) {
     if (k in t) return t[k];
     if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
@@ -18,6 +18,12 @@ const ctx = new Proxy({ globalAlpha: 1 }, {
     if (k === 'save') return () => { states.push({ ...t }); if (recorded) recorded.push({ kind: k }); };
     if (k === 'restore') return () => { Object.assign(t, states.pop()); if (recorded) recorded.push({ kind: k }); };
     if (k === 'beginPath') return () => { currentPath = []; if (recorded) recorded.push({ kind: k }); };
+    if (k === 'setLineDash') return dash => { t.dash = dash.slice(); if (recorded) recorded.push({ kind: k, args: dash.slice() }); };
+    if (k === 'stroke') return () => {
+      drawCalls++;
+      if (recorded) recorded.push({ kind: k, path: currentPath.slice(), color: t.strokeStyle, alpha: t.globalAlpha,
+        lineWidth: t.lineWidth, dash: (t.dash || []).slice(), origin: [t.tx || 0, t.ty || 0] });
+    };
     if (['rect', 'arc', 'moveTo', 'lineTo', 'arcTo', 'ellipse', 'closePath'].includes(k)) return (...args) => {
       drawCalls++;
       if (recorded) { const call = { kind: k, args }; currentPath.push(call); recorded.push(call); }
@@ -28,6 +34,7 @@ const ctx = new Proxy({ globalAlpha: 1 }, {
     };
     if (k === 'fillRect' || k === 'fillText' || k === 'strokeText' || k === 'translate') return (...args) => {
       drawCalls++;
+      if (k === 'translate') { t.tx = (t.tx || 0) + args[0]; t.ty = (t.ty || 0) + args[1]; }
       if (recorded) recorded.push({ kind: k, args, color: k === 'strokeText' ? t.strokeStyle : t.fillStyle,
         alpha: t.globalAlpha, lineWidth: t.lineWidth, textAlign: t.textAlign, font: t.font });
     };
@@ -90,8 +97,7 @@ function checkScreenContrast(labels) {
 
 // 1. attract screen runs its own demo, forever
 assert.strictEqual(G.mode, 'attract');
-checkScreenContrast(['CLOUDREAD', '9 CLOUDS.  85 SECONDS.  CAN YOU SHOOT WHAT YOU CANNOT SEE?',
-  '1   Scouts fly into the cloud and vanish.', 'MOUSE: aim + click      TOUCH: tap      KEYS: arrows + space']);
+frames(1 / 60);
 
 // Cloud shading stays inside the opaque bank and wraps invisibly as levels widen.
 tap(640, 360);
@@ -157,8 +163,170 @@ for (let frame = 0; frame < 60 * 60; frame++) {
   previousPuffs = puffs;
 }
 assert.ok(visible > 0 && wraps > 0 && maxLevel >= 2, 'exercise visible puffs, wraps and widening clouds');
-key('Escape');
+const realDateNow = Date.now;
+Date.now = () => 123456789;
+try { key('Escape'); } finally { Date.now = realDateNow; }
 console.log('ok  cloud geometry is unchanged; inner puffs stay inside and wrap without popping for 60 s');
+
+// Inspect every attract frame, including shot timing and both scouts in overlapping waves.
+const captions = ['ONE SHOT. LATER = MORE POINTS', 'NOW IT IS HIDDEN - WAIT...', 'IT FLIES IN',
+  'SHOOT WHERE IT IS, INSIDE THE CLOUD'];
+const demoLabel = 'DEMO - YOU WILL NOT SEE IT';
+const attractFailures = new Map(), seenCaptions = new Set();
+let lastDemoShot = null, hiddenFrames = 0, demoHits = 0, overlapFrames = 0;
+let hiddenIncomingFrames = 0, shotWithOtherScoutFrames = 0;
+const promptSizes = new Set();
+function attractCheck(number, fn) {
+  if (attractFailures.has(number)) return;
+  try { fn(); } catch (e) { attractFailures.set(number, e.message); }
+}
+function opacity(call) {
+  const rgba = typeof call.color === 'string' && /^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)$/.exec(call.color);
+  return (call.alpha === undefined ? 1 : call.alpha) * (rgba ? Number(rgba[1]) : 1);
+}
+function fontSize(call) { return Number(/(\d+(?:\.\d+)?)px/.exec(call.font)[1]); }
+function hexRgb(color) {
+  const m = typeof color === 'string' && /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(color);
+  assert.ok(m, 'expected a solid hex text color: ' + color);
+  return m.slice(1).map(v => parseInt(v, 16));
+}
+function xrayStrokes(calls) {
+  return calls.filter(c => c.kind === 'stroke' && c.color === '#003366' && c.dash.length &&
+    c.path.some(p => p.kind === 'moveTo' && p.args[0] === 22 && p.args[1] === 0));
+}
+const realShoot = S.shoot;
+S.shoot = function (g, x, y) {
+  const shot = realShoot(g, x, y);
+  if (G.mode === 'attract' && shot.type !== 'dry') { lastDemoShot = g.t; if (shot.type === 'hit') demoHits++; }
+  return shot;
+};
+try {
+  for (let frame = 0; frame < 60 * 60; frame++) {
+    recorded = []; frames(1 / 60); const calls = recorded; recorded = null;
+    const body = calls.findIndex(c => c.kind === 'fillRect' && typeof c.color === 'object' && c.args[0] > 0 &&
+      c.args[1] === 0 && c.args[2] < 1280 && c.args[3] === 720);
+    const afterCloud = calls.slice(body + 1);
+    const active = S.activeTargets(G.game);
+    if (active.length > 1) overlapFrames++;
+    if (active.some(t => S.isHidden(t, G.game.t)) && active.some(t => G.game.t < t.tEnter)) hiddenIncomingFrames++;
+    if (lastDemoShot !== null && G.game.t - lastDemoShot < 1 && active.length) shotWithOtherScoutFrames++;
+    const expected = lastDemoShot !== null && G.game.t - lastDemoShot < 1 ? captions[0] :
+      active.some(t => S.isHidden(t, G.game.t)) ? captions[1] :
+      active.some(t => G.game.t < t.tEnter) ? captions[2] : captions[3];
+    const texts = calls.filter(c => c.kind === 'fillText');
+    const found = texts.filter(c => captions.includes(c.args[0]));
+    found.forEach(c => seenCaptions.add(c.args[0]));
+    attractCheck(1, () => {
+      assert.ok(body >= 0, 'cloud body not found');
+      assert.ok(!afterCloud.some(c => c.kind === 'fillRect' && c.args[0] === 0 && c.args[1] === 0 &&
+        c.args[2] === 1280 && c.args[3] === 720 && opacity(c) > 0.2), 'full-screen dimmer after cloud');
+      assert.ok(!afterCloud.some(c => c.kind === 'fill' && opacity(c) > 0.2 && c.path.some(p => p.kind === 'rect' &&
+        p.args[0] === 0 && p.args[1] === 0 && p.args[2] === 1280 && p.args[3] === 720)), 'full-screen path fill after cloud');
+    });
+    attractCheck(2, () => {
+      const bands = calls.filter(c => c.kind === 'fillRect' && c.args[0] === 0 && c.args[2] === 1280 &&
+        ((c.args[1] === 0 && c.args[3] === 88) || (c.args[1] === 600 && c.args[3] === 120)));
+      assert.strictEqual(bands.length, 2, 'two full-width bands are required');
+      for (const band of bands) {
+        const rgba = /^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(band.color);
+        assert.ok(rgba && Number(rgba[4]) >= 0.94 && opacity(band) >= 0.94, 'band must be solid dark RGBA');
+        const a = opacity(band), bg = rgba.slice(1, 4).map(v => Number(v) * a + 255 * (1 - a));
+        const bandIndex = calls.indexOf(band);
+        const bandTexts = calls.slice(bandIndex + 1).filter(c => c.kind === 'fillText' &&
+          c.args[2] >= band.args[1] && c.args[2] < band.args[1] + band.args[3]);
+        assert.ok(bandTexts.length, 'band must contain text');
+        for (const text of bandTexts) {
+          assert.ok(text.args[2] - fontSize(text) / 2 >= band.args[1] &&
+            text.args[2] + fontSize(text) / 2 <= band.args[1] + band.args[3], 'text must fit within its band');
+          assert.ok(opacity(text) === 1 && contrast(hexRgb(text.color), bg) >= 7, text.args[0] + ' needs 7:1 band contrast');
+        }
+      }
+      const line = texts.find(c => c.args[0] === demoLabel);
+      assert.ok(line && line.color === '#003366' && fontSize(line) >= 20, 'cloud demo label must be dark blue and at least 20 px');
+      assert.ok(contrast(hexRgb(line.color), [219, 233, 251]) >= 7, 'demo label needs 7:1 cloud contrast');
+      assert.ok(line.args[1] >= calls[body].args[0] && line.args[1] <= calls[body].args[0] + calls[body].args[2] &&
+        line.args[2] > 88 && line.args[2] < 600, 'demo label must be on the cloud');
+      const title = texts.find(c => c.args[0] === 'CLOUDREAD');
+      const subtitle = texts.find(c => c.args[0] === '9 CLOUDS.  85 SECONDS.  CAN YOU SHOOT WHAT YOU CANNOT SEE?');
+      const controls = texts.find(c => c.args[0] === 'MOUSE: aim + click      TOUCH: tap      KEYS: arrows + space');
+      const leaders = texts.find(c => c.args[0].startsWith("TODAY'S TOP 5:"));
+      assert.ok(title && title.args[1] < 640 && title.args[2] < 88 && fontSize(title) >= 55, 'title belongs on the left of the top band');
+      assert.ok(subtitle && subtitle.args[1] > 640 && subtitle.args[2] < 88 && subtitle.color === '#ffd45a', 'yellow line belongs on the right');
+      assert.ok(controls && leaders && controls.args[2] >= 600 && controls.args[2] < leaders.args[2] && leaders.args[2] < 720,
+        'controls and top five belong on separate bottom-band rows');
+    });
+    attractCheck(3, () => {
+      for (const c of afterCloud) {
+        let rect;
+        if (c.kind === 'fillRect') rect = c.args;
+        else if (c.kind === 'fill' && c.path.length === 1 && c.path[0].kind === 'rect') rect = c.path[0].args;
+        else if (c.kind === 'fill' && c.path.some(p => p.kind === 'arcTo')) {
+          const points = c.path.filter(p => p.kind === 'moveTo' || p.kind === 'lineTo' || p.kind === 'arcTo');
+          const ys = points.flatMap(p => p.kind === 'arcTo' ? [p.args[1], p.args[3]] : [p.args[1]]);
+          rect = [0, Math.min(...ys), 0, Math.max(...ys) - Math.min(...ys)];
+        }
+        if (!rect || opacity(c) < 0.5 || (rect[2] === 6 && rect[3] === 6)) continue;
+        assert.ok(rect[1] >= 0 && rect[1] + rect[3] <= 88 || rect[1] >= 600 && rect[1] + rect[3] <= 720,
+          'opaque rectangle outside title bands: ' + rect.join(','));
+      }
+    });
+    const hidden = G.game.run.targets.filter(t => G.game.t >= t.spawnT && G.game.t < t.spawnT + t.life &&
+      S.isHidden(t, G.game.t) && (!G.game.res[t.id] || G.game.res[t.id].type === 'miss'));
+    if (hidden.length) hiddenFrames++;
+    attractCheck(4, () => {
+      const outlines = xrayStrokes(afterCloud);
+      assert.strictEqual(outlines.length, hidden.length, 'every hidden unhit scout needs one dashed outline');
+      for (const tg of hidden) {
+        const p = S.posAt(tg, G.game.t);
+        assert.ok(outlines.some(c => Math.hypot(c.origin[0] - p.x, c.origin[1] - p.y) <= 1), 'outline must follow posAt');
+      }
+      if (hidden.length) assert.strictEqual(texts.filter(c => c.args[0] === demoLabel).length, 1, 'demo label must appear once');
+    });
+    attractCheck(5, () => {
+      assert.strictEqual(found.length, 1, 'exactly one caption per frame');
+      assert.strictEqual(found[0].args[0], expected, 'caption priority must follow shot, hidden, incoming, default');
+      assert.ok(fontSize(found[0]) >= 26, 'caption must be at least 26 px');
+      assert.ok(found[0].args[1] < 640 && found[0].args[2] >= 600 && found[0].args[2] < 640, 'caption belongs at bottom left');
+    });
+    if (frame < 10 * 60) attractCheck(6, () => {
+      const prompt = texts.find(c => c.args[0] === 'CLICK  -  TAP  -  PRESS SPACE  TO PLAY');
+      assert.ok(prompt, 'call to play must never disappear');
+      assert.ok(prompt.args[1] > 640 && prompt.args[2] >= 600 && prompt.args[2] < 640, 'call to play belongs at bottom right');
+      promptSizes.add(fontSize(prompt));
+    });
+  }
+} finally { S.shoot = realShoot; recorded = null; }
+attractCheck(4, () => { assert.ok(hiddenFrames > 0 && demoHits > 0, 'exercise hidden scouts and demo hits'); });
+attractCheck(5, () => {
+  assert.deepStrictEqual([...seenCaptions].sort(), captions.slice().sort(), 'all four captions must appear over 60 seconds');
+  assert.ok(overlapFrames > 0, 'exercise overlapping scouts');
+  assert.ok(hiddenIncomingFrames > 0 && shotWithOtherScoutFrames > 0, 'exercise caption priority with overlapping scouts');
+});
+attractCheck(6, () => assert.ok(promptSizes.size > 1, 'call to play must pulse'));
+for (let criterion = 1; criterion <= 6; criterion++) {
+  if (attractFailures.has(criterion)) console.error('not ok  attract criterion ' + criterion + ': ' + attractFailures.get(criterion));
+  else console.log('ok  attract criterion ' + criterion);
+}
+assert.strictEqual(attractFailures.size, 0, 'attract screen regressions');
+
+// A miss leaves a hidden scout visible in x-ray; restarting forgets the previous demo shot.
+key('Escape');
+let demoTarget;
+frames(10, () => { demoTarget = S.activeTargets(G.game).find(t => S.isHidden(t, G.game.t)); return !demoTarget; });
+assert.ok(demoTarget);
+assert.strictEqual(S.shoot(G.game, 0, 0).type, 'miss');
+recorded = []; frames(1 / 60); let missedDemo = recorded; recorded = null;
+const missedPos = S.posAt(demoTarget, G.game.t);
+assert.ok(xrayStrokes(missedDemo).some(c => Math.hypot(c.origin[0] - missedPos.x, c.origin[1] - missedPos.y) <= 1),
+  'a missed hidden scout must remain outlined');
+key('Escape');
+frames(10, () => G.game.shots === 0);
+assert.ok(G.game.shots > 0);
+recorded = []; frames(1 / 60); const shotDemo = recorded; recorded = null;
+assert.ok(shotDemo.some(c => c.kind === 'fillText' && c.args[0] === captions[0]));
+key('Escape');
+recorded = []; frames(1 / 60); const resetDemo = recorded; recorded = null;
+assert.ok(resetDemo.some(c => c.kind === 'fillText' && c.args[0] === captions[3]), 'new demo must forget last shot');
 
 frames(200);
 assert.strictEqual(G.mode, 'attract'); assert.ok(drawCalls > 1000);
@@ -314,12 +482,20 @@ function playSession(skill, name, useKeys) {
   tap(640, 360);
   assert.strictEqual(G.mode, 'play');
   const g = G.game, bot = S.makeBot(g.run, skill);
+  let playFrames = 0;
+  if (name === 'zoe') recorded = [];
   frames(120, () => {
+    if (name === 'zoe' && G.mode === 'play') {
+      assert.strictEqual(xrayStrokes(recorded).length, 0, 'x-ray must never appear in play');
+      assert.ok(!recorded.some(c => c.kind === 'fillText' && c.args[0] === demoLabel), 'demo label must never appear in play');
+      playFrames++; recorded = [];
+    }
     if (G.mode !== 'play') return false;
     for (const s of bot.think(g)) {
       if (useKeys) { listeners.canvas.pointermove(ev(s.x, s.y)); key(' '); } else tap(s.x, s.y);
     }
   });
+  if (name === 'zoe') { recorded = null; assert.ok(playFrames > 4000, 'inspect a full play session'); }
   assert.strictEqual(G.mode, 'name', 'session must end on the name screen');
   const res = G.result;
   if (name === 'zoe') {
@@ -448,8 +624,10 @@ tap(640, 640);
 assert.strictEqual(G.mode, 'attract');
 try {
   boardFixture(14, 380);
-  assert.deepStrictEqual(boardNumbers(boardDraw(), 860).map(c => c.args[0]), ['1.', '2.', '3.', '4.', '5.'],
-    'title-screen board keeps the top-five numbers');
+  const rows = B.top(boardStore, 5, { day: B.dayKey() });
+  const expected = "TODAY'S TOP 5: " + rows.map((e, i) => (i + 1) + ' ' + e.name + ' ' + e.score).join('     ');
+  assert.ok(boardDraw().some(c => c.args[0] === expected && c.args[2] >= 600 && c.args[2] < 720),
+    'title-screen board keeps the top five on one line');
 } finally {
   boardStore.setItem(B.KEY, originalBoard);
 }
