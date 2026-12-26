@@ -8,13 +8,34 @@
   html, body { margin: 0; height: 100%; background: #020a1c; overflow: hidden; }
   canvas { display: block; touch-action: none; -webkit-user-select: none; user-select: none; }
   noscript { color: #fff; font: 20px sans-serif; padding: 24px; display: block; }
+  #turn-hint { position: absolute; top: 0; left: 0; width: 100%; height: calc(50vh - max(90px, 28.125vw));
+    box-sizing: border-box; padding: 0 8px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 4px; pointer-events: none; text-align: center; color: #ffffff; font: 700 22px sans-serif; }
+  #turn-hint[hidden] { display: none; }
+  #turn-icon { width: 32px; height: 24px; }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
+<div id="turn-hint" hidden><canvas id="turn-icon" width="64" height="48" aria-hidden="true"></canvas>TURN YOUR PHONE SIDEWAYS</div>
 <noscript>CLOUDREAD needs JavaScript.</noscript>
 <script src="src/sim.js"></script>
 <script src="src/board.js"></script>
 <script src="src/game.js"></script>
+<script id="turn-hint-script">
+  (function () {
+    var hint = document.getElementById('turn-hint');
+    var icon = document.getElementById('turn-icon').getContext('2d');
+    icon.strokeStyle = '#ffffff'; icon.lineWidth = 4;
+    icon.strokeRect(4, 4, 56, 40);
+    icon.beginPath(); icon.moveTo(52, 18); icon.lineTo(52, 30); icon.stroke();
+    function updateHint() {
+      hint.hidden = window.CloudGame.mode !== 'attract' || window.innerWidth >= 700 || window.innerWidth >= window.innerHeight;
+    }
+    function frame() { updateHint(); window.requestAnimationFrame(frame); }
+    window.addEventListener('resize', updateHint);
+    frame();
+  })();
+</script>
 </body>
 </html>

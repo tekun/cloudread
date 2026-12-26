@@ -131,6 +131,53 @@ const touch = (x, y) => listeners.canvas.pointerdown({ clientX: x, clientY: y, p
 const before = (calls, i, n) => calls.slice(0, i).filter(c => c.kind !== 'save' && c.kind !== 'restore').slice(-n);
 const move = (x, y) => listeners.canvas.pointermove({ clientX: x, clientY: y, preventDefault() {} });
 
+/* ---------- portrait phone hint ---------- */
+const gameHtml = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+assert.match(gameHtml, /<div id="turn-hint" hidden[^>]*>[\s\S]*TURN YOUR PHONE SIDEWAYS[\s\S]*<\/div>/);
+assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../leaderboard.html'), 'utf8'), /TURN YOUR PHONE SIDEWAYS|turn-hint/);
+const hintStyle = /#turn-hint\s*\{([^}]*)\}/.exec(gameHtml);
+assert.ok(hintStyle, 'phone hint styles missing');
+assert.match(hintStyle[1], /pointer-events:\s*none/);
+assert.match(hintStyle[1], /font:\s*(?:\d+\s+)?22px\b/);
+const hintColor = /color:\s*(#[\da-f]{6})/i.exec(hintStyle[1]);
+const pageColor = /html, body\s*\{[^}]*background:\s*(#[\da-f]{6})/i.exec(gameHtml);
+assert.ok(hintColor && pageColor && contrast(rgbOf(hintColor[1]), rgbOf(pageColor[1])) >= 4.5, 'hint text needs contrast >= 4.5');
+const hintScript = /<script id="turn-hint-script">\s*([\s\S]*?)<\/script>/.exec(gameHtml);
+assert.ok(hintScript, 'phone hint script missing');
+const hint = { hidden: true }, iconCalls = [];
+const icon = { getContext: () => new Proxy({}, { get: (t, k) => (...args) => { iconCalls.push({ kind: k, args }); } }) };
+let hintFrame;
+const hintEvents = {};
+const hintWindow = {
+  get innerWidth() { return window.innerWidth; }, get innerHeight() { return window.innerHeight; }, CloudGame: G,
+  requestAnimationFrame: f => { hintFrame = f; }, addEventListener: (n, f) => { hintEvents[n] = f; }
+};
+vm.runInNewContext(hintScript[1], { window: hintWindow, document: { getElementById: id => id === 'turn-hint' ? hint : icon } });
+assert.ok(iconCalls.some(c => c.kind === 'strokeRect'), 'draw a phone icon on canvas');
+function hintViewport(w, h) {
+  window.innerWidth = w; window.innerHeight = h; listeners.window.resize(); hintEvents.resize();
+}
+hintViewport(390, 844);
+assert.strictEqual(hint.hidden, false, 'portrait phone title shows the hint');
+hintViewport(844, 390);
+assert.strictEqual(hint.hidden, true, 'rotation hides the hint without a reload');
+hintViewport(1280, 720);
+assert.strictEqual(hint.hidden, true, 'desktop does not show the hint');
+hintViewport(700, 900);
+assert.strictEqual(hint.hidden, true, '700px-wide portrait does not show the hint');
+hintViewport(390, 390);
+assert.strictEqual(hint.hidden, true, 'square viewport does not show the hint');
+hintViewport(390, 844);
+touch(195, 100);
+assert.strictEqual(G.mode, 'play', 'a tap in the upper bar still starts a session');
+hintFrame();
+assert.strictEqual(hint.hidden, true, 'hint is hidden during play');
+listeners.window.keydown({ key: 'Escape', preventDefault() {} });
+hintFrame();
+assert.strictEqual(hint.hidden, false, 'hint returns on the title screen');
+hintViewport(1280, 720);
+console.log('ok  portrait phone hint: title only, responsive, high contrast, and touch passes through');
+
 /* ---------- 1. colour vision ---------- */
 touch(640, 360);
 assert.strictEqual(G.mode, 'play');

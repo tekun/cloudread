@@ -17,6 +17,8 @@ were then done with JetBrains Junie CLI (see "Built with JetBrains Junie CLI"). 
 
 Open `index.html` in a browser. No install, no build step, no network, no asset files.
 
+On a phone, turn it sideways for a larger picture; playing upright is still possible.
+
 | Input | Aim | Shoot |
 |---|---|---|
 | Mouse | move | click |
