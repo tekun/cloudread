@@ -366,11 +366,93 @@ let top = B.top(window.localStorage, 5);
 assert.strictEqual(top[0].name, 'ZOE'); assert.strictEqual(top[0].score, r1.score); assert.strictEqual(posted, 1);
 console.log('ok  played a full session by taps: score ' + r1.score + ', ' + r1.hits + '/' + r1.total + ' reads, rank ' + r1.rank);
 
+// Exercise the real board screen with the saved player at different places.
+const boardStore = window.localStorage, originalBoard = boardStore.getItem(B.KEY);
+const player = B.load(boardStore).find(e => e.name === 'ZOE');
+const boardFailures = [];
+function boardCase(label, check) {
+  try { check(); console.log('ok  ' + label); }
+  catch (e) { boardFailures.push(label + ': ' + e.message); console.error('not ok  ' + label + ': ' + e.message); }
+}
+function boardFixture(better, gap, includePlayer = true) {
+  const entries = Array.from({ length: better }, (_, i) => ({
+    id: 'fixture-' + i, name: 'R' + String(i + 1).padStart(2, '0'),
+    score: player.score + gap + (better - i - 1) * 10, day: player.day, ts: player.ts - 1000
+  }));
+  entries.push({ id: 'other-day', name: 'OLD', score: player.score + 9999, day: '1900-01-01', ts: 0 });
+  if (includePlayer) entries.push(player);
+  boardStore.setItem(B.KEY, JSON.stringify(entries));
+  return entries;
+}
+function boardDraw() {
+  recorded = []; frames(1 / 60); const calls = recorded; recorded = null;
+  return calls.filter(c => c.kind === 'fillText');
+}
+function boardNumbers(calls, x) {
+  return calls.filter(c => c.args[1] === x && /^\d+\.$/.test(c.args[0]));
+}
+function boardLine(calls, expected, title) {
+  const heading = calls.find(c => c.args[0] === title);
+  const line = calls.find(c => c.args[0] === expected);
+  const firstRow = boardNumbers(calls, 340)[0];
+  assert.ok(heading && line && firstRow, 'missing title, line or first row: ' + expected);
+  const size = c => Number(/(\d+(?:\.\d+)?)px/.exec(c.font)[1]);
+  assert.ok(size(line) >= 16, 'message must be at least 16 px');
+  assert.ok(heading.args[2] + size(heading) / 2 <= line.args[2] - size(line) / 2,
+    'message must not overlap title');
+  assert.ok(line.args[2] + size(line) / 2 <= firstRow.args[2] - size(firstRow) / 2,
+    'message must not overlap first row');
+}
+try {
+  boardFixture(14, 380);
+  const fifteenth = boardDraw();
+  boardCase('15th place keeps the real row number, tag and score', () => {
+    const numbers = boardNumbers(fifteenth, 340);
+    assert.deepStrictEqual(numbers.map(c => c.args[0]), ['1.', '2.', '3.', '4.', '5.', '6.', '15.']);
+    const y = numbers[6].args[2];
+    assert.ok(fifteenth.some(c => c.args[0] === player.name && c.args[1] === 394 && c.args[2] === y));
+    assert.ok(fifteenth.some(c => c.args[0] === String(player.score) && c.args[1] === 940 && c.args[2] === y));
+  });
+  boardCase('15th place shows the points needed to pass 14th', () => {
+    boardLine(fifteenth, '381 POINTS TO PASS #14', 'YOU ARE #15 TODAY');
+  });
+  boardFixture(14, 0);
+  boardCase('a tie needs one point to pass 14th', () => {
+    boardLine(boardDraw(), '1 POINT TO PASS #14', 'YOU ARE #15 TODAY');
+  });
+  for (let place = 1; place <= 7; place++) {
+    boardFixture(place - 1, 380);
+    boardCase('place ' + place + ' has the right rows and message', () => {
+      const calls = boardDraw();
+      assert.deepStrictEqual(boardNumbers(calls, 340).map(c => c.args[0]),
+        Array.from({ length: place }, (_, i) => (i + 1) + '.'));
+      boardLine(calls, place === 1 ? 'BEST OF THE DAY' : '381 POINTS TO PASS #' + (place - 1),
+        'YOU ARE #' + place + ' TODAY');
+    });
+  }
+  boardFixture(2, 380, false);
+  boardCase('no place shows no points or best-of-day message', () => {
+    const calls = boardDraw();
+    assert.ok(calls.some(c => c.args[0] === "TODAY'S BEST"));
+    assert.ok(!calls.some(c => c.args[0] === 'BEST OF THE DAY' || /POINTS? TO PASS #/.test(c.args[0])));
+  });
+} finally {
+  boardStore.setItem(B.KEY, originalBoard);
+}
+assert.deepStrictEqual(boardFailures, [], 'board rendering regressions:\n' + boardFailures.join('\n'));
+
 // 3. board -> attract by tap on the button, Space starts, Escape aborts, then a session that aims by
 //    pointer-move and fires with Space, and the player walks away (no tag typed).
 //    Arrow/WASD aiming is covered in keyboard.test.js.
 tap(640, 640);
 assert.strictEqual(G.mode, 'attract');
+try {
+  boardFixture(14, 380);
+  assert.deepStrictEqual(boardNumbers(boardDraw(), 860).map(c => c.args[0]), ['1.', '2.', '3.', '4.', '5.'],
+    'title-screen board keeps the top-five numbers');
+} finally {
+  boardStore.setItem(B.KEY, originalBoard);
+}
 frames(0.6);
 key(' ');
 assert.strictEqual(G.mode, 'play'); key('Escape'); assert.strictEqual(G.mode, 'attract');

@@ -458,11 +458,11 @@
     if (banner.level === 0) text('SHOOT THEM WHILE THEY ARE INSIDE THE CLOUD - ONE SHOT EACH', W / 2, 402, 18, '#bfe6ff', 'center', '700');
     ctx.globalAlpha = 1;
   }
-  function boardRows(x, y, w, rows, highlightId, rowH) {
+  function boardRows(x, y, w, rows, highlightId, rowH, highlightPlace) {
     for (var i = 0; i < rows.length; i++) {
       var e = rows[i], yy = y + i * rowH, me = e.id === highlightId;
       if (me) { rrect(x - 10, yy - rowH / 2 + 2, w + 20, rowH - 4, 8); ctx.fillStyle = 'rgba(25,160,255,0.45)'; ctx.fill(); }
-      text((i + 1) + '.', x, yy, rowH * 0.55, me ? '#ffffff' : '#8fd0ff', 'left');
+      text((me && highlightPlace ? highlightPlace : i + 1) + '.', x, yy, rowH * 0.55, me ? '#ffffff' : '#8fd0ff', 'left');
       text(e.name, x + 54, yy, rowH * 0.55, '#ffffff', 'left');
       text(String(e.score), x + w, yy, rowH * 0.55, me ? '#ffd45a' : '#ffffff', 'right', '900');
     }
@@ -572,9 +572,14 @@
     panel(290, 240, 700, 450);
     var day = B.dayKey(), place = saved ? B.placeOf(store, saved.id, { day: day }) : 0;
     text(place ? 'YOU ARE #' + place + ' TODAY' : "TODAY'S BEST", W / 2, 278, 28, '#ffd45a', 'center', '900');
-    var rows = B.top(store, 7, { day: day });
+    var leaders = B.top(store, Math.max(7, place - 1), { day: day }), rows = leaders.slice(0, 7);
+    if (place) {
+      var needed = place > 1 ? leaders[place - 2].score - saved.score + 1 : 0;
+      text(place === 1 ? 'BEST OF THE DAY' : needed + (needed === 1 ? ' POINT' : ' POINTS') + ' TO PASS #' + (place - 1),
+        W / 2, 305, 18, '#8fd0ff', 'center', '700');
+    }
     if (saved && place > 7) rows[6] = saved;
-    boardRows(340, 330, 600, rows, saved ? saved.id : null, 40);
+    boardRows(340, 330, 600, rows, saved ? saved.id : null, 40, place);
     if (modeT > 1.2) button('NEXT PLAYER', W / 2 - 150, 612, 300, 58, function () { startAttract(true); }, { primary: true, size: 26 });
     var left = Math.max(0, BOARD_IDLE - modeT);
     ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(340, 682, 600 * (left / BOARD_IDLE), 3);
