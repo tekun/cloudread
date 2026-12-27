@@ -12,7 +12,7 @@ cannot see through, and holding your shot until it is worth the most.
 
 Play it: https://tekun.github.io/cloudread/ · Video (a scripted player plays): https://youtu.be/54nz83jPgcw
 
-Status: playable prototype. Tag `v0.1` is the first version; twenty follow-up tasks, in four rounds,
+Status: playable prototype. Tag `v0.1` is the first version; twenty-two follow-up tasks, in four rounds,
 were then done with JetBrains Junie CLI (see "Built with JetBrains Junie CLI"). See "Not done yet" at the bottom.
 
 ## Play
@@ -159,7 +159,7 @@ of the flight band and the cloud; the same for the leaderboard text. It checks t
 button is at least 44 CSS px at 1280 x 720 and 1024 x 768, that one tap is one shot or one letter,
 and that a saved score reaches `leaderboard.html` through the storage event without a reload.
 
-`npm test` prints 88 `ok` lines, one per check, across the four files.
+`npm test` prints 96 `ok` lines, one per check, across the four files.
 
 These tests cannot see pixels and do not run in a browser. `tools/device-check.js` repeats the
 touch, second-tab and screenshot checks in headless Edge with emulated touch; results and
@@ -176,7 +176,7 @@ The history has two stages, and the repository keeps them apart:
 | Stage | Commits | Built with |
 |---|---|---|
 | 1. Prototype | up to tag `v0.1` (`fc90595`) | Claude, a different AI coding agent, before Junie was used |
-| 2. Junie stage | the twenty task commits after `v0.1`, in four rounds (tasks 1 to 9, 10 to 13, 14, then 20, 21, 23, 24, 17A and 15; the other numbers were briefs that were not run) | Junie CLI, one task brief per run; task 14 was finished in review |
+| 2. Junie stage | the twenty-two task commits after `v0.1`, in four rounds (tasks 1 to 9, 10 to 13, 14, then 20, 21, 23, 24, 17A, 15, 16A and 16C; the other numbers were briefs that were not run) | Junie CLI, one task brief per run; task 14 was finished in review |
 
 Size of the Junie stage: the 20 commits add 1,489 lines and remove 148. Most of that is test code; 225 of
 the added lines are game code. Junie did not write the core game.
@@ -217,6 +217,8 @@ How stage 2 worked:
 | 24. A hasty click does not cost the next scout | `24.md` | `src/sim.js`: a wide shot in a scout's first 0.4 s does not spend it | Rule tests in both flight directions; scripted medians unchanged | `8a1bc16` |
 | 17A. The real place on the board | `17A.md` | `src/game.js`: places below seventh keep their number; a line says how many points are missing to pass the place above | Drawn text for places 1 to 7 and 15, and for a tie | `fb429d8` |
 | 15. A title screen that shows the game | `15.md` | `src/game.js`: the demo runs at full brightness with an outline of the hidden scout; text sits in two bands | Contrast, bands, captions and outline position on recorded draw calls; the outline never appears in play | `6644f0a` |
+| 16A. No press without an answer | `16A.md` | `src/game.js`: a spent scout looks spent; a press that cannot count says why | Smoke tests for each kind of press; texts near the top stay below the score bar | `a5136c4` |
+| 16C. Feedback texts stay readable | `16C.md` | `src/game.js`: answers no longer cover each other, run off the sides, or sit under the crosshair; an escaped scout looks spent | Smoke test on the boxes of the drawn texts, for presses at the top, the sides and twice in a row | `9a486b1` |
 
 Notes on this table:
 

@@ -45,8 +45,8 @@ react.
 | Audit of README and notes against the code; README corrections; `test/keyboard.test.js` | Claude |
 | Briefs 1 to 9 (`15fa4a9`) | Drafted by Gemini, checked by Claude and committed almost word for word |
 | `.junie/AGENTS.md` (`15fa4a9`), briefs 10 to 13 (`79c4f32`), brief 14 (`ca53817`), round 4 briefs (`3361f1c`, `b40b488`) | Claude |
-| Twenty task runs, one commit each (`4b761e5` .. `7340f7e`, `5f2f848` .. `44316b9`, `9329011`, `c3f88bb`, `d0e2b8d`, `c5f24f4` .. `6644f0a`) | Junie CLI; task 14 was finished and committed by Claude |
-| Review of all twenty task commits; four review-fix commits (`39b1043`, `10256c8`, `89be714`, `678df6d`) and one docs commit (`6cec0f8`), each marked "not Junie" | Claude |
+| Twenty-two task runs, one commit each (`4b761e5` .. `7340f7e`, `5f2f848` .. `44316b9`, `9329011`, `c3f88bb`, `d0e2b8d`, `c5f24f4` .. `6644f0a`, `a5136c4`, `9a486b1`) | Junie CLI; task 14 was finished and committed by Claude |
+| Review of all twenty-two task commits; four review-fix commits (`39b1043`, `10256c8`, `89be714`, `678df6d`) and one docs commit (`6cec0f8`), each marked "not Junie" | Claude |
 | Hackathon registration, choice of the JetBrains tool route, approval of texts | Project owner (human) |
 
 No chat transcript or prompt log is stored in the project, so this file does not quote prompts and
@@ -69,7 +69,7 @@ after its run, together with the result. The round 4 briefs were committed befor
 
 `npm test` runs a syntax check on the three source files and four test files, with Node only and
 no dependencies. Current output: "10 tests passed", "smoke passed", "keyboard passed", then the
-device checks: 88 `ok` lines in all.
+device checks: 96 `ok` lines in all.
 
 - Over 300 seeds, every target is visible for at least 0.45 s before the cloud, hidden for 0.8 to
   2.6 s, and stays between the top and bottom limits.
@@ -196,6 +196,8 @@ Junie restyled the overlay and left the cloud drawn behind it.
 | 24 Hasty click | `8a1bc16` | A wide shot in the first 0.4 s does not spend a new scout | Rule tests in both directions; an existing smoke shot was moved later, as the brief allowed | Scripted medians unchanged |
 | 17A Real place | `fb429d8` | Row number below seventh place; points missing to pass the next place | Places 1 to 7, 15 and a tie | Claude looked at the board screen after a full session in headless Edge |
 | 15 Title screen | `6644f0a` | Demo at full brightness, outline of the hidden scout in the demo only, two text bands | Contrast, bands, captions, outline position; nothing of it in play | Committed by Junie itself |
+| 16A Every press answered | `a5136c4` | A missed scout looks spent; presses that cannot count say why | Each kind of press; texts near the top stay below the score bar | Committed by Junie itself. Claude then found five readability faults in headless Edge, some new, some older; they became brief 16C |
+| 16C Readable feedback | `9a486b1` | Answers do not cover each other, leave the screen or sit under the crosshair; an escaped scout looks spent | Boxes of the drawn texts for presses at the top, at the sides and twice in a row | Junie's code; Claude reviewed it in headless Edge and made the commit in Junie's name |
 
 In tasks 2, 3, 4, 5, 6, 8 and 9 the logs show the same order: run tests, edit a test, run tests,
 edit the source, run tests. For tasks 3, 4, 8 and 10 to 13 Junie's summary says the new test failed
@@ -281,7 +283,7 @@ owner's build notes, which are not in this repository.
 | Leaderboard cap keeps the best score | `src/board.js:8`, `src/board.js:37-40`; `test/sim.test.js:154-156`; fault story: notes |
 | Browser session and six findings (15 Dec) | Notes; findings 1 to 6 map to the commits in 7.6 |
 | Keyboard test reads aim via a `shoot` wrapper; all pairs reachable, 30 of 30; 620 px/s | `test/keyboard.test.js:1-5`, `test/keyboard.test.js:41-42`, `test/keyboard.test.js:131-243`; `src/game.js:228` |
-| Junie version, task order, failures, own notes | Junie CLI terminal logs for all twenty runs (kept outside the repo: they contain machine paths) |
-| Briefs and agent rules | `.junie/AGENTS.md`, `.junie/tasks/01.md` to `14.md`, `15.md`, `17A.md`, `20.md`, `21.md`, `23.md`, `24.md` |
+| Junie version, task order, failures, own notes | Junie CLI terminal logs for all twenty-two runs (kept outside the repo: they contain machine paths) |
+| Briefs and agent rules | `.junie/AGENTS.md`, `.junie/tasks/01.md` to `14.md`, `15.md`, `16A.md`, `16C.md`, `17A.md`, `20.md`, `21.md`, `23.md`, `24.md` |
 | Round sizes | `git diff --shortstat 15fa4a9..7340f7e` (8 files incl. the stray video, +408 -49); `git diff --shortstat 79c4f32..44316b9` (3 files, +260 -27) |
-| Commits made by Junie itself | `git log -1 f9c560d`, `git log -1 44316b9`, `git log -1 6644f0a` (`Co-authored-by: Junie` trailer) |
+| Commits made by Junie itself | `git log -1 f9c560d`, `git log -1 44316b9`, `git log -1 6644f0a`, `git log -1 a5136c4` (`Co-authored-by: Junie` trailer) |
