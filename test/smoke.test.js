@@ -14,7 +14,7 @@ const ctx = new Proxy({ globalAlpha: 1, tx: 0, ty: 0, dash: [] }, {
   get(t, k) {
     if (k in t) return t[k];
     if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
-    if (k === 'measureText') return s => ({ width: String(s).length * 10 });
+    if (k === 'measureText') return s => ({ width: String(s).length * Number(/(\d+(?:\.\d+)?)px/.exec(t.font || '10px')[1]) * 0.6 });
     if (k === 'save') return () => { states.push({ ...t }); if (recorded) recorded.push({ kind: k }); };
     if (k === 'restore') return () => { Object.assign(t, states.pop()); if (recorded) recorded.push({ kind: k }); };
     if (k === 'beginPath') return () => { currentPath = []; if (recorded) recorded.push({ kind: k }); };
@@ -30,13 +30,14 @@ const ctx = new Proxy({ globalAlpha: 1, tx: 0, ty: 0, dash: [] }, {
     };
     if (k === 'clip' || k === 'fill') return () => {
       drawCalls++;
-      if (recorded) recorded.push({ kind: k, path: currentPath.slice(), color: t.fillStyle, alpha: t.globalAlpha });
+      if (recorded) recorded.push({ kind: k, path: currentPath.slice(), color: t.fillStyle, alpha: t.globalAlpha,
+        origin: [t.tx || 0, t.ty || 0] });
     };
     if (k === 'fillRect' || k === 'fillText' || k === 'strokeText' || k === 'translate') return (...args) => {
       drawCalls++;
       if (k === 'translate') { t.tx = (t.tx || 0) + args[0]; t.ty = (t.ty || 0) + args[1]; }
       if (recorded) recorded.push({ kind: k, args, color: k === 'strokeText' ? t.strokeStyle : t.fillStyle,
-        alpha: t.globalAlpha, lineWidth: t.lineWidth, textAlign: t.textAlign, font: t.font });
+        alpha: t.globalAlpha, lineWidth: t.lineWidth, textAlign: t.textAlign, textBaseline: t.textBaseline, font: t.font });
     };
     return () => { drawCalls++; };
   },
@@ -503,6 +504,202 @@ pressCheck('press criterion 4: feedback stays below HUD', () => {
   assert.deepStrictEqual(failures, [], failures.join('\n'));
 });
 assert.deepStrictEqual(pressFailures, [], pressFailures.join('\n'));
+
+// Text boxes estimate glyph width and include the widest outline/halo actually drawn.
+function feedbackBox(calls, fill) {
+  const index = calls.indexOf(fill);
+  let stroke = 0;
+  for (let i = index - 1; i >= 0 && calls[i].kind !== 'fillText'; i--) {
+    const c = calls[i];
+    if (c.kind === 'strokeText' && c.args[0] === fill.args[0] && c.args[1] === fill.args[1] && c.args[2] === fill.args[2]) {
+      stroke = Math.max(stroke, c.lineWidth / 2);
+    }
+  }
+  assert.ok(stroke > 0, fill.args[0] + ' must have an outline');
+  const size = fontSize(fill), width = Math.min(String(fill.args[0]).length * size * 0.6, fill.args[3] || Infinity);
+  const x = fill.args[1], y = fill.args[2];
+  assert.strictEqual(fill.textBaseline, 'middle', 'feedback uses a middle baseline');
+  assert.ok(['center', 'left', 'right'].includes(fill.textAlign), 'known text alignment');
+  const left = fill.textAlign === 'center' ? x - width / 2 : fill.textAlign === 'right' ? x - width : x;
+  return { left: left - stroke, right: left + width + stroke, top: y - size / 2 - stroke, bottom: y + size / 2 + stroke };
+}
+function boxesIntersect(a, b) { return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }
+function withinField(box, label) {
+  assert.ok(box.left >= 0 && box.right <= S.W && box.top >= 74 && box.bottom <= S.H,
+    label + ' outside field: ' + JSON.stringify(box));
+}
+function feedbackTexts(calls) {
+  return calls.filter(c => c.kind === 'fillText' && ['MISS', 'TOO EARLY', 'ALREADY SHOT', 'NO TARGET',
+    'WAIT UNTIL IT IS INSIDE THE CLOUD'].includes(c.args[0]));
+}
+function crosshairArms(calls, x, y) {
+  const strokes = calls.filter(c => c.kind === 'stroke' && c.path.length === 8 &&
+    c.path.every((p, i) => p.kind === (i % 2 ? 'lineTo' : 'moveTo')) &&
+    c.path.every(p => p.args[0] === x || p.args[1] === y));
+  assert.ok(strokes.length, 'crosshair arms must be recorded at the shot');
+  const stroke = strokes.reduce((a, b) => a.lineWidth >= b.lineWidth ? a : b), pad = stroke.lineWidth / 2;
+  const boxes = [];
+  for (let i = 0; i < stroke.path.length; i += 2) {
+    const a = stroke.path[i].args, b = stroke.path[i + 1].args;
+    boxes.push({ left: Math.min(a[0], b[0]) - pad, right: Math.max(a[0], b[0]) + pad,
+      top: Math.min(a[1], b[1]) - pad, bottom: Math.max(a[1], b[1]) + pad });
+  }
+  return boxes;
+}
+const readabilityFailures = [];
+function readabilityCheck(name, fn) {
+  try { fn(); console.log('ok  readability ' + name); }
+  catch (error) { readabilityFailures.push(name + ': ' + error.message); console.error('not ok  readability ' + readabilityFailures[readabilityFailures.length - 1]); }
+  finally { recorded = null; key('Escape'); }
+}
+function earlyMiss(x, y, later) {
+  tap(640, 360);
+  const first = G.game.run.targets[0];
+  let tg = first;
+  if (later) {
+    waitFor(first.spawnT + 0.5);
+    const p = S.posAt(first, G.game.t); tap(p.x, p.y);
+    assert.strictEqual(G.game.res[first.id].type, 'open');
+    const firstShot = G.game.t;
+    tg = G.game.run.targets[1];
+    waitFor(Math.max(tg.spawnT + 0.5, firstShot + 2.6));
+  } else waitFor(tg.spawnT + 0.5);
+  assert.ok(G.game.t < tg.tEnter, 'test shot must be early');
+  tap(x, y);
+  assert.strictEqual(G.game.res[tg.id].type, 'miss', 'pointer must cause a miss at ' + x + ',' + y);
+}
+readabilityCheck('criterion 1: nonoverlapping text over its lifetime', () => {
+  const failures = [];
+  for (const later of [false, true]) for (const y of [75, 90, 110, 128, 160, 700]) {
+    try {
+      earlyMiss(640, y, later);
+      for (let frame = 0; frame < 160; frame++) {
+        if (frame === 6) tap(640, y);
+        const calls = captureFrame(), texts = feedbackTexts(calls);
+        if (frame < 58) {
+          assert.strictEqual(texts.filter(c => c.args[0] === 'MISS').length, 1, 'miss must persist');
+          assert.strictEqual(texts.filter(c => c.args[0] === 'TOO EARLY').length, 1, 'reason must persist');
+        }
+        if (frame >= 6 && frame < 58) assert.strictEqual(texts.filter(c => c.args[0] === 'ALREADY SHOT').length, 1, 'dry answer must persist');
+        if (!later && frame < 145) assert.strictEqual(texts.filter(c => c.args[0] === 'WAIT UNTIL IT IS INSIDE THE CLOUD').length, 1, 'first hint must persist');
+        if (later) assert.ok(!texts.some(c => c.args[0] === 'WAIT UNTIL IT IS INSIDE THE CLOUD'), 'later shot has no hint');
+        if (frame > 155) assert.strictEqual(texts.length, 0, 'feedback must expire');
+        for (const text of texts) withinField(feedbackBox(calls, text), text.args[0] + ' at y=' + y);
+        for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
+          assert.ok(!boxesIntersect(feedbackBox(calls, texts[i]), feedbackBox(calls, texts[j])),
+            texts[i].args[0] + ' overlaps ' + texts[j].args[0] + ' at frame ' + frame);
+        }
+      }
+    } catch (error) { failures.push((later ? 'later' : 'first') + ' y=' + y + ': ' + error.message); }
+    finally { recorded = null; key('Escape'); }
+  }
+  assert.deepStrictEqual(failures, [], failures.join('\n'));
+});
+readabilityCheck('criterion 2: miss and open-tag edge bounds', () => {
+  const failures = [];
+  for (const x of [0, 4, 1276, 1280]) {
+    try {
+      earlyMiss(x, 300, false);
+      for (let frame = 0; frame < 155; frame++) {
+        if (frame === 6) tap(x, 300);
+        const calls = captureFrame(), texts = feedbackTexts(calls);
+        for (const label of frame < 58 ? ['MISS', 'TOO EARLY'] : []) {
+          const found = textCalls(calls, label); assert.strictEqual(found.length, 1, label + ' must remain visible');
+        }
+        if (frame >= 6 && frame < 58) assert.strictEqual(textCalls(calls, 'ALREADY SHOT').length, 1, 'dry answer must remain visible');
+        if (frame < 145) assert.strictEqual(textCalls(calls, 'WAIT UNTIL IT IS INSIDE THE CLOUD').length, 1, 'hint must remain visible');
+        for (const text of texts) withinField(feedbackBox(calls, text), text.args[0] + ' at x=' + x);
+      }
+    } catch (error) { failures.push('miss x=' + x + ': ' + error.message); }
+    finally { recorded = null; key('Escape'); }
+  }
+  for (const dir of [1, -1]) {
+    try {
+      tap(640, 360);
+      const tg = G.game.run.targets.find(t => t.dir === dir);
+      assert.ok(tg, 'need a scout from each side');
+      frames(15, () => { const p = S.posAt(tg, G.game.t); return G.game.t < tg.spawnT || p.x < 0 || p.x > S.W; });
+      const p = S.posAt(tg, G.game.t);
+      assert.ok(G.game.t >= tg.spawnT && G.game.t < tg.tEnter && (dir === 1 ? p.x <= 6 : p.x >= S.W - 6), 'first visible moment at edge');
+      tap(p.x, p.y); assert.strictEqual(G.game.res[tg.id].type, 'open');
+      for (let frame = 0; frame < 155; frame++) {
+        const calls = captureFrame();
+        for (const label of ['+15', 'TOO EARLY - WAIT FOR THE CLOUD']) {
+          const found = textCalls(calls, label);
+          if (frame < 58) assert.strictEqual(found.length, 1, label + ' must remain visible');
+          for (const text of found) withinField(feedbackBox(calls, text), label + ' from direction ' + dir);
+        }
+        for (const text of textCalls(calls, 'WAIT UNTIL IT IS INSIDE THE CLOUD'))
+          withinField(feedbackBox(calls, text), 'hint from direction ' + dir);
+      }
+    } catch (error) { failures.push('open dir=' + dir + ': ' + error.message); }
+    finally { recorded = null; key('Escape'); }
+  }
+  try {
+    tap(640, 360);
+    const tg = G.game.run.targets[0];
+    tg.ys.fill(148);
+    frames(15, () => { const p = S.posAt(tg, G.game.t); return G.game.t < tg.spawnT || p.x < 0 || p.x > S.W; });
+    const p = S.posAt(tg, G.game.t); tap(p.x, p.y);
+    assert.strictEqual(G.game.res[tg.id].type, 'open');
+    for (let frame = 0; frame < 60; frame++) {
+      const calls = captureFrame();
+      for (const label of ['+15', 'TOO EARLY - WAIT FOR THE CLOUD']) {
+        for (const text of textCalls(calls, label)) withinField(feedbackBox(calls, text), label + ' near HUD');
+      }
+    }
+  } catch (error) { failures.push('open near HUD: ' + error.message); }
+  finally { recorded = null; key('Escape'); }
+  assert.deepStrictEqual(failures, [], failures.join('\n'));
+});
+readabilityCheck('criterion 3: crosshair arms avoid miss reason', () => {
+  const failures = [];
+  for (const y of [75, 90, 110, 128, 160, 360, 700]) {
+    try {
+      earlyMiss(640, y, false);
+      for (let frame = 0; frame < 65; frame++) {
+        const calls = captureFrame(), found = textCalls(calls, 'TOO EARLY');
+        if (frame < 58) assert.strictEqual(found.length, 1, 'reason must remain visible');
+        for (const reason of found) {
+          const box = feedbackBox(calls, reason);
+          assert.ok(crosshairArms(calls, 640, y).every(arm => !boxesIntersect(box, arm)), 'crosshair crosses reason at frame ' + frame);
+        }
+      }
+    } catch (error) { failures.push('y=' + y + ': ' + error.message); }
+    finally { recorded = null; key('Escape'); }
+  }
+  assert.deepStrictEqual(failures, [], failures.join('\n'));
+});
+readabilityCheck('criterion 4: escaped and live scout visuals', () => {
+  tap(640, 360);
+  const tg = G.game.run.targets[0];
+  function scoutAt(calls) {
+    const p = S.posAt(tg, G.game.t);
+    return scoutFills(calls).find(c => Math.hypot(c.origin[0] - p.x, c.origin[1] - p.y) < 0.01);
+  }
+  function targetTrail(calls) {
+    return trailFills(calls).filter(c => c.path.some(a => a.kind === 'arc' && Array.from({ length: 10 }, (_, i) => i + 1).some(i => {
+      const t = G.game.t - i * 0.035, p = S.posAt(tg, t);
+      return t >= tg.spawnT && Math.hypot(a.args[0] - p.x, a.args[1] - p.y) < 0.01;
+    })));
+  }
+  waitFor(tg.tGone - 0.1);
+  let calls = captureFrame(), scout = scoutAt(calls);
+  assert.ok(!G.game.res[tg.id] && scout && scout.color === '#ffb21f' && scout.alpha === 1, 'live scout stays orange and opaque');
+  assert.ok(targetTrail(calls).length > 0, 'live scout retains its trail');
+  waitFor(tg.tGone);
+  let checked = 0;
+  while (G.game.t + 1 / 60 < tg.spawnT + tg.life) {
+    calls = captureFrame(); scout = scoutAt(calls); checked++;
+    assert.strictEqual(G.game.res[tg.id].type, 'escaped');
+    assert.ok(scout && /^#([\da-f]{2})\1\1$/i.test(scout.color) && scout.alpha === 0.5, 'escaped scout must be grey at half opacity');
+    assert.strictEqual(targetTrail(calls).length, 0, 'escaped scout has no trail');
+  }
+  assert.ok(checked > 1, 'exercise escaped scout until it leaves');
+  waitFor(tg.spawnT + tg.life + 0.05);
+  assert.ok(!scoutAt(captureFrame()), 'escaped scout disappears after its flight');
+});
+assert.deepStrictEqual(readabilityFailures, [], readabilityFailures.join('\n'));
 
 // Hidden-hit score and detail must stay legible on both the white cloud and dark sky.
 tap(640, 360);

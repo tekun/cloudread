@@ -371,7 +371,7 @@
       var tg = ts[i], res = game.res[i];
       if (game.t < tg.spawnT || game.t > tg.spawnT + tg.life) continue;
       if (res && res.type !== 'miss' && res.type !== 'escaped') continue;   // tagged scouts are gone
-      drawScout(tg, game.t, res && res.type === 'miss' ? '#888888' : null);
+      drawScout(tg, game.t, res ? '#888888' : null);
     }
   }
   function drawCloud() {
@@ -416,8 +416,50 @@
     ctx.strokeStyle = 'rgba(0,51,102,' + a + ')'; ctx.lineWidth = 7; ctx.stroke();
     ctx.strokeStyle = 'rgba(255,178,31,' + a + ')'; ctx.lineWidth = 3; ctx.stroke();
   }
-  function belowHud(y, offset, rise, size) { return y - offset - rise - size / 2 < 74; }
+  function belowHud(y, offset, rise, size) { return y - offset - rise - size / 2 - 5.5 < 74; }
   function belowAnchor(y, size) { return Math.max(y + 40, 79 + size / 2); }
+  function feedbackHalfWidth(str, size, weight, edge) {
+    ctx.save(); ctx.font = (weight || '800') + ' ' + size + 'px ' + FONT;
+    var width = Math.max(ctx.measureText(str).width, str.length * size * 0.7);
+    ctx.restore();
+    return width / 2 + edge + 1;
+  }
+  function feedbackX(x, halfWidth) { return Math.max(halfWidth, Math.min(W - halfWidth, x)); }
+  function missLayout(f) {
+    var halfWidth = Math.max(feedbackHalfWidth(f.text, 30, '900', 5.5), feedbackHalfWidth(f.sub, 16, null, 4.5));
+    // Keep the entire two-line answer clear of the hint and the crosshair arms.
+    var y = f.y - 93 >= 135 ? f.y - 72 : Math.max(156, f.y + 46);
+    return { x: feedbackX(f.x, halfWidth), y: y, halfWidth: halfWidth };
+  }
+  function dryY(f, u, x) {
+    var y = f.y <= H - 80 ? belowAnchor(f.y, 20) + u * 20 : f.y - 90 - u * 20;
+    var halfWidth = feedbackHalfWidth(f.text, 20, null, 2.5), halfHeight = 12.5;
+    var obstacles = [{ left: f.x - 24, right: f.x + 24, top: f.y - 24, bottom: f.y + 24 }];
+    for (var i = 0; i < fx.length; i++) {
+      var other = fx[i];
+      if (other.type === 'miss') {
+        var m = missLayout(other);
+        obstacles.push({ left: m.x - m.halfWidth, right: m.x + m.halfWidth, top: m.y - 20.5, bottom: m.y + 47.5 });
+      } else if (other.type === 'hint') {
+        var hw = feedbackHalfWidth('WAIT UNTIL IT IS INSIDE THE CLOUD', 28, '900', 2.5);
+        obstacles.push({ left: W / 2 - hw, right: W / 2 + hw, top: 95.5, bottom: 128.5 });
+      }
+    }
+    var candidates = [y, 74 + halfHeight, H - halfHeight];
+    for (i = 0; i < obstacles.length; i++) {
+      candidates.push(obstacles[i].top - halfHeight - 1, obstacles[i].bottom + halfHeight + 1);
+    }
+    var best = null, distance = Infinity;
+    for (i = 0; i < candidates.length; i++) {
+      var candidate = candidates[i], clear = candidate >= 74 + halfHeight && candidate <= H - halfHeight;
+      for (var j = 0; clear && j < obstacles.length; j++) {
+        var o = obstacles[j];
+        if (x + halfWidth > o.left && x - halfWidth < o.right && candidate + halfHeight > o.top && candidate - halfHeight < o.bottom) clear = false;
+      }
+      if (clear && Math.abs(candidate - y) < distance) { best = candidate; distance = Math.abs(candidate - y); }
+    }
+    return best === null ? Math.max(74 + halfHeight, Math.min(H - halfHeight, y)) : best;
+  }
   function drawFx() {
     var i;
     for (i = 0; i < parts.length; i++) {
@@ -438,18 +480,18 @@
         ctx.beginPath(); ctx.arc(f.x, f.y, S.HIT_R * Math.min(1, u * 4), 0, 6.283); strokeMiss(a);
         ctx.setLineDash([8, 8]); ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.tx, f.ty); strokeMiss(a); ctx.setLineDash([]);
         ctx.beginPath(); ctx.moveTo(f.tx - 14, f.ty - 14); ctx.lineTo(f.tx + 14, f.ty + 14); ctx.moveTo(f.tx + 14, f.ty - 14); ctx.lineTo(f.tx - 14, f.ty + 14); strokeMiss(a);
-        var missY = belowHud(f.y, 40, 0, 30) ? belowAnchor(f.y, 30) : f.y - 40;
-        text(f.text, f.x, missY, 30, 'rgba(255,178,31,' + a + ')', 'center', '900', null, 'rgba(0,51,102,' + a + ')', 'rgba(255,255,255,' + a + ')');
-        text(f.sub, f.x, missY + 26, 16, 'rgba(255,178,31,' + a + ')', 'center', null, null, 'rgba(0,51,102,' + a + ')', 'rgba(255,255,255,' + a + ')');
+        var miss = missLayout(f);
+        text(f.text, miss.x, miss.y, 30, 'rgba(255,178,31,' + a + ')', 'center', '900', null, 'rgba(0,51,102,' + a + ')', 'rgba(255,255,255,' + a + ')');
+        text(f.sub, miss.x, miss.y + 35, 16, 'rgba(255,178,31,' + a + ')', 'center', null, null, 'rgba(0,51,102,' + a + ')', 'rgba(255,255,255,' + a + ')');
       } else if (f.type === 'open') {
         var openY = belowHud(f.ty, 40, 20, 26) ? belowAnchor(f.ty, 26) + u * 20 : f.ty - 40 - u * 20;
-        text(f.text, f.tx, openY, 26, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
-        text(f.sub, Math.min(W - 190, Math.max(190, f.tx)), openY + 26, 15, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
+        text(f.text, feedbackX(f.tx, feedbackHalfWidth(f.text, 26, null, 2.5)), openY, 26, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
+        text(f.sub, feedbackX(f.tx, feedbackHalfWidth(f.sub, 15, null, 2.5)), openY + 26, 15, 'rgba(255,255,255,' + a + ')', 'center', null, null, 'rgba(6,22,52,' + a + ')');
       } else if (f.type === 'hint') {
         text('WAIT UNTIL IT IS INSIDE THE CLOUD', W / 2, 112, 28, 'rgba(255,255,255,' + a + ')', 'center', '900', null, 'rgba(6,22,52,' + a + ')');
       } else if (f.type === 'dry') {
-        var dryY = f.y <= H - 80 ? belowAnchor(f.y, 20) + u * 20 : f.y - 90 - u * 20;
-        text(f.text, Math.min(W - 90, Math.max(90, f.x)), dryY, 20, 'rgba(255,255,255,' + a * 0.9 + ')', 'center', null, null, 'rgba(6,22,52,' + a * 0.9 + ')');
+        var dryX = Math.min(W - 90, Math.max(90, f.x));
+        text(f.text, dryX, dryY(f, u, dryX), 20, 'rgba(255,255,255,' + a * 0.9 + ')', 'center', null, null, 'rgba(6,22,52,' + a * 0.9 + ')');
       } else {
         var otherY = belowHud(f.y, 30, 20, 20) ? belowAnchor(f.y, 20) + u * 20 : f.y - 30 - u * 20;
         text(f.text, f.x, otherY, 20, 'rgba(255,255,255,' + a * 0.9 + ')', 'center', null, null, 'rgba(6,22,52,' + a * 0.9 + ')');
