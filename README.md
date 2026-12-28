@@ -10,7 +10,7 @@ up to x2 on top. Tag it in the open and you get a token 15 points: no read, no n
 The skill is a real one for competitive players: predicting a moving opponent through cover you
 cannot see through, and holding your shot until it is worth the most.
 
-Play it: https://tekun.github.io/cloudread/ · Video (a scripted player plays): https://youtu.be/54nz83jPgcw
+Play it: https://tekun.github.io/cloudread/ · Video (a scripted player plays): https://youtu.be/N7cRm01ksxM
 
 Status: playable prototype. Tag `v0.1` is the first version; twenty-two follow-up tasks, in four rounds,
 were then done with JetBrains Junie CLI (see "Built with JetBrains Junie CLI"). See "Not done yet" at the bottom.
